@@ -35,12 +35,24 @@
 # MAGIC %md
 # MAGIC ## 1. Prepare structured observations
 # MAGIC The next standalone cell executes the existing preparation notebook in this context.
-# MAGIC It creates temporary views only; it does not load the earlier observations table.
+# MAGIC Set `run_id` above before running. This value is shared with the preparation notebook
+# MAGIC so it does not silently fall back to the legacy `baseline_001` run.
+# MAGIC Preparation creates temporary views only; it does not load a persistent observations table.
 
 
 
 # COMMAND ----------
 
+# Create the parent widget before `%run`; the preparation notebook reuses this value.
+if 'run_id' not in dbutils.widgets.getAll():
+    dbutils.widgets.text('run_id', '')
+
+selected_silver_run_id = dbutils.widgets.get('run_id').strip()
+if not selected_silver_run_id:
+    raise ValueError('Set the run_id widget to the selected Bronze run before continuing.')
+print(f'Silver load run_id: {selected_silver_run_id}')
+
+# COMMAND ----------
 # MAGIC %run "./03_places_silver_prepare"
 
 
