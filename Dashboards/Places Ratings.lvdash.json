@@ -559,75 +559,6 @@
                                                           "width":  3,
                                                           "height":  2
                                                       }
-                                     },
-                                     {
-                                         "widget":  {
-                                                        "name":  "run-selector",
-                                                        "queries":  [
-                                                                        {
-                                                                            "name":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id",
-                                                                            "query":  {
-                                                                                          "datasetName":  "a1000007",
-                                                                                          "fields":  [
-                                                                                                         {
-                                                                                                             "name":  "run_id",
-                                                                                                             "expression":  "`run_id`"
-                                                                                                         },
-                                                                                                         {
-                                                                                                             "name":  "run_id_associativity",
-                                                                                                             "expression":  "COUNT_IF(`associative_filter_predicate_group`)"
-                                                                                                         }
-                                                                                                     ],
-                                                                                          "disaggregated":  false
-                                                                                      }
-                                                                        },
-                                                                        {
-                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id",
-                                                                            "query":  {
-                                                                                          "datasetName":  "f0b23e9e",
-                                                                                          "parameters":  [
-                                                                                                             {
-                                                                                                                 "name":  "run_id",
-                                                                                                                 "keyword":  "run_id"
-                                                                                                             }
-                                                                                                         ],
-                                                                                          "disaggregated":  false
-                                                                                      }
-                                                                        }
-                                                                    ],
-                                                        "spec":  {
-                                                                     "version":  2,
-                                                                     "frame":  {
-                                                                                   "showTitle":  true,
-                                                                                   "title":  {
-                                                                                                 "value":  "Run:",
-                                                                                                 "fields":  [
-
-                                                                                                            ]
-                                                                                             }
-                                                                               },
-                                                                     "widgetType":  "filter-single-select",
-                                                                     "encodings":  {
-                                                                                       "fields":  [
-                                                                                                      {
-                                                                                                          "fieldName":  "run_id",
-                                                                                                          "displayName":  "Run",
-                                                                                                          "queryName":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id"
-                                                                                                      },
-                                                                                                      {
-                                                                                                          "parameterName":  "run_id",
-                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id"
-                                                                                                      }
-                                                                                                  ]
-                                                                                   }
-                                                                 }
-                                                    },
-                                         "position":  {
-                                                          "x":  0,
-                                                          "y":  2,
-                                                          "width":  3,
-                                                          "height":  2
-                                                      }
                                      }
                                  ],
                       "pageType":  "PAGE_TYPE_CANVAS",
@@ -2476,6 +2407,181 @@
                                      }
                                  ],
                       "pageType":  "PAGE_TYPE_CANVAS",
+                      "layoutVersion":  "GRID_V1"
+                  },
+                  {
+                      "name":  "0f8264bd",
+                      "displayName":  "Global Filters",
+                      "layout":  [
+                                     {
+                                         "widget":  {
+                                                        "name":  "run-selector",
+                                                        "queries":  [
+                                                                        {
+                                                                            "name":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000007",
+                                                                                          "fields":  [
+                                                                                                         {
+                                                                                                             "name":  "run_id",
+                                                                                                             "expression":  "`run_id`"
+                                                                                                         }
+                                                                                                     ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "f0b23e9e",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000001_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000001",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000002_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000002",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000003_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000003",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000004_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000004",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000005_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000005",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000006_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000006",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        }
+                                                                    ],
+                                                        "spec":  {
+                                                                     "version":  2,
+                                                                     "frame":  {
+                                                                                   "showTitle":  true,
+                                                                                   "title":  {
+                                                                                                 "value":  "Run:",
+                                                                                                 "fields":  [
+
+                                                                                                            ]
+                                                                                             }
+                                                                               },
+                                                                     "widgetType":  "filter-single-select",
+                                                                     "encodings":  {
+                                                                                       "fields":  [
+                                                                                                      {
+                                                                                                          "fieldName":  "run_id",
+                                                                                                          "displayName":  "Run",
+                                                                                                          "queryName":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000001_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000002_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000003_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000004_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000005_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000006_run_id"
+                                                                                                      }
+                                                                                                  ]
+                                                                                   }
+                                                                 }
+                                                    },
+                                         "position":  {
+                                                          "x":  0,
+                                                          "y":  0,
+                                                          "width":  3,
+                                                          "height":  2
+                                                      }
+                                     }
+                                 ],
+                      "pageType":  "PAGE_TYPE_GLOBAL_FILTERS",
                       "layoutVersion":  "GRID_V1"
                   }
               ],
