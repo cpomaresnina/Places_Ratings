@@ -18,6 +18,17 @@ def validate_run_id(run_id):
     return run_id
 
 
+def next_numeric_run_id(landing_path):
+    """Return the next unused positive numeric ID found under the landing run directory."""
+    baselines_directory = Path(landing_path) / "baselines"
+    highest_id = 0
+    if baselines_directory.is_dir():
+        for entry in baselines_directory.iterdir():
+            if entry.is_dir() and re.fullmatch(r"[0-9]+", entry.name):
+                highest_id = max(highest_id, int(entry.name))
+    return str(highest_id + 1)
+
+
 def _canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 

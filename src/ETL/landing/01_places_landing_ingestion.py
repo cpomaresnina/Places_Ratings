@@ -11,7 +11,8 @@
 # MAGIC Previous discovery files, enrichment files and Delta tables remain unchanged.
 # MAGIC REFRESH_EXISTING only inspects the plan. NEW_BASELINE permits up to 315 live calls
 # MAGIC under the current configuration; lower max_calls_per_run for a one-call pilot.
-# MAGIC A fixed run_id supports resume across dates; timestamps reflect actual collection.
+# MAGIC Enable generate_new_run_id to assign the next numeric ID (1, 2, 3, ...).
+# MAGIC For an interrupted run, disable it and enter the assigned ID to resume.
 # MAGIC After validation, Bronze must load only this selected baseline, not all runs.
 # MAGIC Bronze and Silver load only the selected run; Gold reconciles all persisted runs.
 
@@ -45,18 +46,29 @@ with (REPO_ROOT / 'config/places_baseline.json').open(encoding='utf-8') as file:
 if 'run_mode' not in dbutils.widgets.getAll():
     dbutils.widgets.dropdown('run_mode', 'REFRESH_EXISTING',
                              ['REFRESH_EXISTING', 'NEW_BASELINE'])
+if 'generate_new_run_id' not in dbutils.widgets.getAll():
+    dbutils.widgets.dropdown('generate_new_run_id', 'false', ['false', 'true'])
 if 'run_id' not in dbutils.widgets.getAll():
     dbutils.widgets.text('run_id', '')
 
 run_mode = dbutils.widgets.get('run_mode').strip().upper()
+generate_new_run_id = dbutils.widgets.get('generate_new_run_id').strip().lower() == 'true'
 requested_run_id = dbutils.widgets.get('run_id').strip()
 if run_mode not in {'REFRESH_EXISTING', 'NEW_BASELINE'}:
     raise ValueError('run_mode must be REFRESH_EXISTING or NEW_BASELINE.')
+if generate_new_run_id and run_mode != 'NEW_BASELINE':
+    raise ValueError('generate_new_run_id=true requires run_mode=NEW_BASELINE.')
 
-if run_mode == 'NEW_BASELINE' and not requested_run_id:
-    raise ValueError('NEW_BASELINE requires a unique run_id from the operator or workflow.')
-elif run_mode == 'REFRESH_EXISTING' and not requested_run_id:
+from src.ETL.landing.helpers.run_parameters import next_numeric_run_id, validate_run_id
+if run_mode == 'NEW_BASELINE' and generate_new_run_id:
+    requested_run_id = next_numeric_run_id(config['landing_path'])
+    print(f'Automatically assigned new run_id: {requested_run_id}')
+elif not requested_run_id and run_mode == 'REFRESH_EXISTING':
     requested_run_id = config['run_id']
+elif not requested_run_id:
+    raise ValueError(
+        'Enter run_id when generate_new_run_id=false. Use the assigned ID to resume a collection.'
+    )
 
 if (run_mode == 'NEW_BASELINE'
         and requested_run_id == config['run_id']
@@ -64,7 +76,6 @@ if (run_mode == 'NEW_BASELINE'
                  / 'run_manifest.json').is_file()):
     raise ValueError('Choose a new run_id; the configured baseline ID is reserved for its existing run.')
 
-from src.ETL.landing.helpers.run_parameters import validate_run_id
 config['run_id'] = validate_run_id(requested_run_id)
 
 # Always honor the frozen definition for a run already in progress or being refreshed.
@@ -133,8 +144,9 @@ else:
 
 # MAGIC %md
 # MAGIC ## Operating notes
-# MAGIC NEW_BASELINE calls the Places API. If it stops with queries pending, rerun with the same
-# MAGIC run_id to resume. Selection changes require a new ID because the manifest freezes the run.
+# MAGIC NEW_BASELINE calls the Places API. The generate_new_run_id flag assigns the next numeric
+# MAGIC ID. If collection stops with queries pending, set that flag to false, enter the assigned
+# MAGIC run_id, keep NEW_BASELINE selected and rerun to resume. The manifest freezes the selection.
 # MAGIC REFRESH_EXISTING performs no calls or file writes; run Bronze, Silver and Gold for that ID.
 # MAGIC Run only one collector at a time. A timeout or persistence failure can still require
 # MAGIC repeating a billable call. No automatic retries are performed.
