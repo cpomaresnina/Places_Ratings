@@ -28,6 +28,22 @@
 # COMMAND ----------
 
 # MAGIC %sql
+# MAGIC -- Remove semantic aggregates introduced after the legacy fact model.
+# MAGIC DROP VIEW IF EXISTS places_ratings.semantic.v_detected_category_metrics;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC DROP VIEW IF EXISTS places_ratings.semantic.v_category_zone_metrics;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC DROP VIEW IF EXISTS places_ratings.semantic.v_run_summary;
+
+# COMMAND ----------
+
+# MAGIC %sql
 # MAGIC -- Remove the category metrics view; Gold recreates it after fact reload.
 # MAGIC DROP VIEW IF EXISTS places_ratings.semantic.v_category_metrics;
 

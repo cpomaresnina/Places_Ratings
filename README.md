@@ -17,7 +17,7 @@ The business motivation is to investigate segments for a possible NFC review-cap
 | Establishments with a reported review count greater than zero | 1,011 |
 | Establishments with an unreported review count | 303 |
 | Gold dimensions / fact tables / bridges | 8 / 1 / 1 |
-| Dashboard pages | 3 |
+| Dashboard pages | 6 |
 
 Figures above come from executed outputs reviewed during project development. The repository includes code and dashboard configuration, not the underlying response files. The dashboard was published in the author's Databricks workspace; access to that workspace is required to view it there.
 
@@ -82,7 +82,7 @@ S3 is used for landing. Bronze, Silver and Gold are managed Delta tables in Data
 | `src/ETL/gold/06_places_gold_load.py` | Build and load Gold; invokes Gold DDL and refreshes semantic views |
 | `src/semantic/places_semantic_views.py` | Semantic view definitions invoked from the Gold notebook |
 | `jobs/` | Reserved for Databricks job YAML definitions |
-| [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable three-page dashboard definition |
+| [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable six-page dashboard definition |
 
 Earlier trial collectors and their configurations have been removed from the active tree. The numbered ETL files identify pipeline stages; helper modules and optional EDA are not scheduled as independent production tasks.
 

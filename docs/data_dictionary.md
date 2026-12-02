@@ -65,6 +65,18 @@ The first three count categories partition the group: with reviews + explicit ze
 
 The mean of business ratings is not a reconstruction of the average individual review across establishments. Review counts must not be summed across dates as though they were new reviews per period. Compare snapshots explicitly when historical runs exist.
 
+## Other semantic reporting views
+
+| View | Grain | Use |
+|---|---|---|
+| `semantic.v_run_summary` | One row per run | Executive KPIs, data coverage, operating status, review distribution and contact availability |
+| `semantic.v_category_zone_metrics` | One primary category and assigned zone per run | Compare observed segment size and review/contact coverage by study zone; `pct_of_run_review_pool` partitions the reviewed-business pool within a run |
+| `semantic.v_price_reputation` | One primary category and price-level group per run | Compare rating/review distributions while retaining sample sizes and missing price as a group |
+| `semantic.v_detected_category_metrics` | One detected search category per run | Diagnose retrieval coverage; a business can appear in multiple detected categories, so these counts must not be added across categories |
+| `semantic.v_business_opening_hours_period` | One business snapshot and opening interval | Inspect local opening/closing times; `is_open_24_hours` identifies the API's all-day representation |
+
+Opening-hour `day` values use 0 for Sunday through 6 for Saturday. Times are place-local. The API does not guarantee that the first period starts on Sunday, so sort or group using the explicit day fields rather than assuming the period index defines a week boundary. A missing close point in the regular schedule's Sunday 00:00 open period represents a 24-hour business ([Google Places API period reference](https://developers.google.com/maps/documentation/places/web-service/reference/rest/v1/places)).
+
 ## Dashboard helper fields
 
 `with_reviews_flag` is 1 for `review_count > 0`, otherwise 0. Its AVG is the within-selection share of establishments with reported reviews. Missing counts remain in the denominator; the flag is not an imputed source review count. Phone and website flags indicate reported availability. The semantic `has_opening_hours` compatibility flag is derived from the opening-hours reporting status.

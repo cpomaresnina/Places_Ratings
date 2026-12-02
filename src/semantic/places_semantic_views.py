@@ -11,16 +11,59 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Publish a convenient one-row-per-business/extraction view entirely from Gold tables.
+# MAGIC -- Publish the business-snapshot contract without exposing technical hashes or file paths.
 # MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_explorer AS
-# MAGIC SELECT f.*, b.place_id, b.business_name, b.primary_type, b.formatted_address,
-# MAGIC   b.latitude, b.longitude, e.run_id, e.started_at_utc, e.finished_at_utc,
-# MAGIC   d.calendar_date AS observation_date,
-# MAGIC   c.category_name AS primary_category_name,
-# MAGIC   z.zone_name, z.city_name AS assigned_zone_city,
-# MAGIC   p.price_level_name, p.price_order,
+# MAGIC SELECT
+# MAGIC   f.business_key, f.extraction_key, e.run_id, b.place_id,
+# MAGIC   b.business_name, b.primary_type, b.formatted_address, b.latitude, b.longitude,
+# MAGIC   f.date_key, d.calendar_date AS observation_date,
+# MAGIC   f.primary_category_key, c.category_name AS primary_category_name,
+# MAGIC   f.price_level_key, p.price_level_name, p.price_order,
+# MAGIC   f.zone_key, z.zone_name, z.city_name AS assigned_zone_city,
+# MAGIC   f.opening_hours_key,
 # MAGIC   h.opening_hours_status, h.period_count AS opening_period_count,
-# MAGIC   (h.opening_hours_status <> 'NOT_REPORTED') AS has_opening_hours
+# MAGIC   (h.opening_hours_status <> 'NOT_REPORTED') AS has_opening_hours,
+# MAGIC   f.rating, f.review_count, f.business_status,
+# MAGIC   f.website_uri, f.national_phone_number,
+# MAGIC   f.google_maps_uri, f.write_review_uri, f.reviews_uri,
+# MAGIC   f.pure_service_area_business,
+# MAGIC   f.has_website, f.has_phone, f.has_rating, f.has_review_count,
+# MAGIC   f.has_price_level, f.has_write_review_link,
+# MAGIC   f.source_observation_count, f.first_observed_at_utc, f.last_observed_at_utc,
+# MAGIC   f.selected_extracted_at_utc,
+# MAGIC   e.started_at_utc, e.finished_at_utc,
+# MAGIC   CASE
+# MAGIC     WHEN f.review_count IS NULL THEN 7
+# MAGIC     WHEN f.review_count = 0 THEN 1
+# MAGIC     WHEN f.review_count <= 10 THEN 2
+# MAGIC     WHEN f.review_count <= 50 THEN 3
+# MAGIC     WHEN f.review_count <= 200 THEN 4
+# MAGIC     WHEN f.review_count <= 1000 THEN 5
+# MAGIC     ELSE 6
+# MAGIC   END AS review_count_band_order,
+# MAGIC   CASE
+# MAGIC     WHEN f.review_count IS NULL THEN '07 - Not reported'
+# MAGIC     WHEN f.review_count = 0 THEN '01 - No reviews'
+# MAGIC     WHEN f.review_count <= 10 THEN '02 - 1–10'
+# MAGIC     WHEN f.review_count <= 50 THEN '03 - 11–50'
+# MAGIC     WHEN f.review_count <= 200 THEN '04 - 51–200'
+# MAGIC     WHEN f.review_count <= 1000 THEN '05 - 201–1,000'
+# MAGIC     ELSE '06 - Over 1,000'
+# MAGIC   END AS review_count_band,
+# MAGIC   CASE WHEN f.review_count > 0 THEN 1.0 ELSE 0.0 END AS with_reviews_flag,
+# MAGIC   CASE WHEN f.review_count IS NULL THEN 1 ELSE 0 END AS missing_review_count_flag,
+# MAGIC   CASE WHEN f.has_website THEN 1.0 ELSE 0.0 END AS website_reported_flag,
+# MAGIC   CASE WHEN f.has_phone THEN 1.0 ELSE 0.0 END AS phone_reported_flag,
+# MAGIC   CASE WHEN h.opening_hours_status <> 'NOT_REPORTED' THEN 1.0 ELSE 0.0 END AS hours_reported_flag,
+# MAGIC   (CASE WHEN f.has_website THEN 1 ELSE 0 END
+# MAGIC     + CASE WHEN f.has_phone THEN 1 ELSE 0 END) AS reported_contact_channel_count,
+# MAGIC   CASE
+# MAGIC     WHEN f.has_website AND f.has_phone THEN 'Website and phone'
+# MAGIC     WHEN f.has_website THEN 'Website only'
+# MAGIC     WHEN f.has_phone THEN 'Phone only'
+# MAGIC     ELSE 'No reported contact channel'
+# MAGIC   END AS reported_contact_channel_group,
+# MAGIC   f.classification_rule_version, f.zone_rule_version
 # MAGIC FROM places_ratings.gold.fact_business_snapshot AS f
 # MAGIC JOIN places_ratings.gold.dim_business AS b ON f.business_key = b.business_key
 # MAGIC JOIN places_ratings.gold.dim_extraction AS e ON f.extraction_key = e.extraction_key
@@ -38,9 +81,27 @@
 # MAGIC -- Expose one scalar row per regular opening period without multiplying explorer facts.
 # MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_opening_hours_period AS
 # MAGIC SELECT e.run_id, e.extraction_key, e.business_key, e.place_id, e.business_name,
-# MAGIC   e.opening_hours_key, p.period_index,
+# MAGIC   e.primary_category_key, e.primary_category_name, e.zone_key, e.zone_name,
+# MAGIC   e.opening_hours_key, e.opening_hours_status, e.opening_period_count, p.period_index,
 # MAGIC   p.open_day_of_week, p.open_hour, p.open_minute, p.open_date, p.open_truncated,
-# MAGIC   p.close_day_of_week, p.close_hour, p.close_minute, p.close_date, p.close_truncated
+# MAGIC   CASE p.open_day_of_week
+# MAGIC     WHEN 0 THEN 'Sunday' WHEN 1 THEN 'Monday' WHEN 2 THEN 'Tuesday'
+# MAGIC     WHEN 3 THEN 'Wednesday' WHEN 4 THEN 'Thursday' WHEN 5 THEN 'Friday'
+# MAGIC     WHEN 6 THEN 'Saturday'
+# MAGIC   END AS open_day_name,
+# MAGIC   format_string('%02d:%02d', p.open_hour, p.open_minute) AS open_time_local,
+# MAGIC   p.close_day_of_week, p.close_hour, p.close_minute, p.close_date, p.close_truncated,
+# MAGIC   CASE p.close_day_of_week
+# MAGIC     WHEN 0 THEN 'Sunday' WHEN 1 THEN 'Monday' WHEN 2 THEN 'Tuesday'
+# MAGIC     WHEN 3 THEN 'Wednesday' WHEN 4 THEN 'Thursday' WHEN 5 THEN 'Friday'
+# MAGIC     WHEN 6 THEN 'Saturday'
+# MAGIC   END AS close_day_name,
+# MAGIC   CASE WHEN p.close_hour IS NOT NULL
+# MAGIC     THEN format_string('%02d:%02d', p.close_hour, p.close_minute)
+# MAGIC   END AS close_time_local,
+# MAGIC   (p.open_day_of_week = 0 AND p.open_hour = 0 AND p.open_minute = 0
+# MAGIC     AND p.close_day_of_week IS NULL AND p.close_hour IS NULL
+# MAGIC     AND p.close_minute IS NULL) AS is_open_24_hours
 # MAGIC FROM places_ratings.semantic.v_business_explorer AS e
 # MAGIC JOIN places_ratings.gold.dim_opening_hours_period AS p
 # MAGIC   ON e.opening_hours_key = p.opening_hours_key;
@@ -87,7 +148,10 @@
 # MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY rating) AS median_business_rating,
 # MAGIC   COUNT_IF(has_website) AS businesses_reporting_website,
 # MAGIC   ROUND(100.0 * COUNT_IF(has_website) / COUNT(*), 2) AS pct_reporting_website,
+# MAGIC   COUNT_IF(has_phone) AS businesses_reporting_phone,
 # MAGIC   ROUND(100.0 * COUNT_IF(has_phone) / COUNT(*), 2) AS pct_reporting_phone,
+# MAGIC   COUNT_IF(opening_hours_status <> 'NOT_REPORTED') AS businesses_reporting_hours,
+# MAGIC   COUNT_IF(opening_hours_status = 'HAS_PERIODS') AS businesses_with_opening_periods,
 # MAGIC   ROUND(100.0 * COUNT_IF(opening_hours_status <> 'NOT_REPORTED') / COUNT(*), 2)
 # MAGIC     AS pct_reporting_hours
 # MAGIC FROM places_ratings.semantic.v_business_explorer
@@ -104,18 +168,128 @@
 # COMMAND ----------
 
 # MAGIC %sql
+# MAGIC -- Provide run-level KPIs with one row per extraction for overview cards and comparisons.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_run_summary AS
+# MAGIC SELECT run_id,
+# MAGIC   COUNT(*) AS businesses,
+# MAGIC   SUM(source_observation_count) AS source_observations_represented,
+# MAGIC   COUNT_IF(source_observation_count > 1) AS businesses_seen_in_multiple_queries,
+# MAGIC   ROUND(AVG(source_observation_count), 2) AS mean_queries_per_business,
+# MAGIC   COUNT(DISTINCT zone_key) AS represented_zones,
+# MAGIC   COUNT_IF(business_status = 'OPERATIONAL') AS operational_businesses,
+# MAGIC   COUNT_IF(business_status = 'CLOSED_TEMPORARILY') AS temporarily_closed_businesses,
+# MAGIC   COUNT_IF(business_status = 'CLOSED_PERMANENTLY') AS permanently_closed_businesses,
+# MAGIC   COUNT_IF(business_status IS NULL) AS businesses_missing_status,
+# MAGIC   COUNT(rating) AS businesses_with_rating,
+# MAGIC   ROUND(100.0 * COUNT(rating) / COUNT(*), 2) AS pct_reporting_rating,
+# MAGIC   COUNT(review_count) AS businesses_with_review_count,
+# MAGIC   COUNT_IF(review_count > 0) AS businesses_with_reviews,
+# MAGIC   COUNT_IF(review_count = 0) AS businesses_with_zero_reviews,
+# MAGIC   COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
+# MAGIC   ROUND(100.0 * COUNT_IF(review_count > 0) / COUNT(*), 2) AS pct_with_reviews,
+# MAGIC   ROUND(100.0 * COUNT_IF(review_count > 0) / NULLIF(COUNT(review_count), 0), 2)
+# MAGIC     AS pct_with_reviews_among_reported,
+# MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count,
+# MAGIC   percentile_cont(0.9) WITHIN GROUP (ORDER BY review_count) AS p90_review_count,
+# MAGIC   ROUND(AVG(review_count), 2) AS mean_review_count,
+# MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY rating) AS median_business_rating,
+# MAGIC   ROUND(AVG(rating), 2) AS mean_business_rating,
+# MAGIC   COUNT_IF(review_count >= 10) AS businesses_with_at_least_10_reviews,
+# MAGIC   COUNT_IF(review_count >= 50) AS businesses_with_at_least_50_reviews,
+# MAGIC   COUNT_IF(has_website) AS businesses_reporting_website,
+# MAGIC   COUNT_IF(has_phone) AS businesses_reporting_phone,
+# MAGIC   COUNT_IF(reported_contact_channel_count > 0) AS businesses_with_any_reported_contact,
+# MAGIC   COUNT_IF(has_opening_hours) AS businesses_reporting_hours,
+# MAGIC   COUNT_IF(opening_hours_status = 'HAS_PERIODS') AS businesses_with_opening_periods,
+# MAGIC   COUNT_IF(has_price_level) AS businesses_with_specified_price_level,
+# MAGIC   COUNT_IF(primary_category_key = 'unclassified') AS unclassified_businesses
+# MAGIC FROM places_ratings.semantic.v_business_explorer
+# MAGIC GROUP BY run_id;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Rank primary-category and zone combinations by sample size and review opportunity.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_category_zone_metrics AS
+# MAGIC WITH segment_metrics AS (
+# MAGIC   SELECT run_id, primary_category_key, primary_category_name, zone_key, zone_name,
+# MAGIC     COUNT(*) AS businesses,
+# MAGIC     COUNT_IF(business_status = 'OPERATIONAL') AS operational_businesses,
+# MAGIC     COUNT_IF(review_count > 0) AS businesses_with_reviews,
+# MAGIC     COUNT_IF(review_count = 0) AS businesses_with_zero_reviews,
+# MAGIC     COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
+# MAGIC     ROUND(100.0 * COUNT_IF(review_count > 0) / COUNT(*), 2) AS pct_with_reviews,
+# MAGIC     ROUND(100.0 * COUNT_IF(review_count > 0) / NULLIF(COUNT(review_count), 0), 2)
+# MAGIC       AS pct_with_reviews_among_reported,
+# MAGIC     percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count,
+# MAGIC     ROUND(AVG(review_count), 2) AS mean_review_count,
+# MAGIC     percentile_cont(0.5) WITHIN GROUP (ORDER BY rating) AS median_business_rating,
+# MAGIC     COUNT_IF(review_count >= 10) AS businesses_with_at_least_10_reviews,
+# MAGIC     COUNT_IF(review_count >= 50) AS businesses_with_at_least_50_reviews,
+# MAGIC     ROUND(100.0 * COUNT_IF(has_website) / COUNT(*), 2) AS pct_reporting_website,
+# MAGIC     ROUND(100.0 * COUNT_IF(has_phone) / COUNT(*), 2) AS pct_reporting_phone,
+# MAGIC     ROUND(100.0 * COUNT_IF(has_opening_hours) / COUNT(*), 2) AS pct_reporting_hours
+# MAGIC   FROM places_ratings.semantic.v_business_explorer
+# MAGIC   GROUP BY run_id, primary_category_key, primary_category_name, zone_key, zone_name
+# MAGIC )
+# MAGIC SELECT *,
+# MAGIC   ROUND(100.0 * businesses_with_reviews /
+# MAGIC     NULLIF(SUM(businesses_with_reviews) OVER (PARTITION BY run_id), 0), 2)
+# MAGIC     AS pct_of_run_review_pool
+# MAGIC FROM segment_metrics;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Summarize memberships from retrieval categories; these counts overlap across categories.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_detected_category_metrics AS
+# MAGIC SELECT run_id, detected_category_key, detected_category_name,
+# MAGIC   COUNT(*) AS business_category_memberships,
+# MAGIC   COUNT(DISTINCT struct(business_key, extraction_key)) AS distinct_businesses_detected,
+# MAGIC   COUNT_IF(review_count > 0) AS businesses_with_reviews,
+# MAGIC   COUNT_IF(review_count = 0) AS businesses_with_zero_reviews,
+# MAGIC   COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
+# MAGIC   ROUND(100.0 * COUNT_IF(review_count > 0) / COUNT(*), 2) AS pct_with_reviews,
+# MAGIC   ROUND(100.0 * COUNT_IF(review_count > 0) / NULLIF(COUNT(review_count), 0), 2)
+# MAGIC     AS pct_with_reviews_among_reported,
+# MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count,
+# MAGIC   ROUND(AVG(review_count), 2) AS mean_review_count,
+# MAGIC   COUNT_IF(has_website) AS businesses_reporting_website,
+# MAGIC   COUNT_IF(has_phone) AS businesses_reporting_phone
+# MAGIC FROM places_ratings.semantic.v_business_category_memberships
+# MAGIC GROUP BY run_id, detected_category_key, detected_category_name;
+
+
+
+# COMMAND ----------
+
+# MAGIC %sql
 # MAGIC -- Compare ordinal price groups inside each primary category, retaining coverage denominators.
 # MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_price_reputation AS
-# MAGIC SELECT run_id, primary_category_key, primary_category_name,
-# MAGIC   price_level_key, price_level_name, price_order,
-# MAGIC   COUNT(*) AS businesses, COUNT(rating) AS businesses_with_rating,
-# MAGIC   COUNT(review_count) AS businesses_with_review_count,
-# MAGIC   ROUND(AVG(rating), 2) AS mean_business_rating,
-# MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY rating) AS median_business_rating,
-# MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count
-# MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC GROUP BY run_id, primary_category_key, primary_category_name,
-# MAGIC   price_level_key, price_level_name, price_order;
+# MAGIC WITH price_metrics AS (
+# MAGIC   SELECT run_id, primary_category_key, primary_category_name,
+# MAGIC     price_level_key, price_level_name, price_order,
+# MAGIC     COUNT(*) AS businesses,
+# MAGIC     COUNT(rating) AS businesses_with_rating,
+# MAGIC     COUNT(review_count) AS businesses_with_review_count,
+# MAGIC     COUNT_IF(review_count > 0) AS businesses_with_reviews,
+# MAGIC     COUNT_IF(review_count = 0) AS businesses_with_zero_reviews,
+# MAGIC     COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
+# MAGIC     ROUND(100.0 * COUNT(review_count) / COUNT(*), 2) AS pct_reporting_review_count,
+# MAGIC     ROUND(100.0 * COUNT_IF(review_count > 0) / COUNT(*), 2) AS pct_with_reviews,
+# MAGIC     ROUND(AVG(rating), 2) AS mean_business_rating,
+# MAGIC     percentile_cont(0.5) WITHIN GROUP (ORDER BY rating) AS median_business_rating,
+# MAGIC     percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count,
+# MAGIC     ROUND(AVG(review_count), 2) AS mean_review_count
+# MAGIC   FROM places_ratings.semantic.v_business_explorer
+# MAGIC   GROUP BY run_id, primary_category_key, primary_category_name,
+# MAGIC     price_level_key, price_level_name, price_order
+# MAGIC )
+# MAGIC SELECT *,
+# MAGIC   ROUND(100.0 * businesses /
+# MAGIC     NULLIF(SUM(businesses) OVER (PARTITION BY run_id, primary_category_key), 0), 2)
+# MAGIC     AS pct_of_category_businesses
+# MAGIC FROM price_metrics;
 
 
 

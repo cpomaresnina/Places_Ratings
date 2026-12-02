@@ -85,7 +85,7 @@ History is supported by table grains, but the current loaders are not fully para
 3. Update Silver's baseline filter and assertions. Retain previous persisted snapshots.
 4. Ensure UTC is consistent for timestamp serialization and hashing; review hash differences rather than rewriting prior data automatically.
 5. Check Gold category/nucleus lookup coverage and calendar bounds (2026–2031).
-6. Add a single-extraction dashboard filter, or explicitly scope the dashboard dataset to one run. The current exported dataset reads all runs; it must not be used unchanged after adding historical snapshots.
+6. The dashboard export is currently scoped to baseline_001. Before adding historical snapshots, add a run selector and remove the fixed dataset scope only after the ETL supports multiple runs.
 7. Compare like-for-like establishments and sampling definitions before calculating growth. Growth alone does not establish an NFC effect.
 
 ## Storage continuity

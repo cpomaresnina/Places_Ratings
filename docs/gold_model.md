@@ -77,13 +77,20 @@ Silver y la versión de clasificación no cambiaron. No sustituye otras métrica
 ## Vistas para análisis
 
 - `semantic.v_business_explorer`: una fila por negocio/extracción, con dimensiones y métricas.
-- `semantic.v_business_opening_hours_period`: una fila por periodo de apertura/cierre, para consultas que necesitan los horarios sin multiplicar filas del explorador.
+- `semantic.v_run_summary`: una fila por extracción, con KPIs ejecutivos, cobertura de datos, estado operativo y distribución de reseñas.
+- `semantic.v_category_zone_metrics`: una fila por categoría principal/zona/extracción para priorizar segmentos geográficos con tamaño, cobertura y volumen.
+- `semantic.v_business_opening_hours_period`: una fila por periodo de apertura/cierre, con día y hora local legibles y marca para horarios 24 horas.
 - `semantic.v_business_category_memberships`: una fila por categoría detectada; puede repetir negocios.
+- `semantic.v_detected_category_metrics`: métricas por categoría de búsqueda; los conteos se superponen entre categorías.
 - `semantic.v_category_metrics`: presencia de al menos una valoración reportada, ceros explícitos y datos ausentes;
   medianas, medias y cobertura por categoría principal y extracción. También incluye cantidades
   con al menos 10 y 50 valoraciones (umbrales exploratorios) y participación de cada categoría
   en el total de negocios con al menos una valoración reportada de esa extracción.
 - `semantic.v_price_reputation`: reputación por categoría principal y rango de precio, incluidos valores desconocidos.
+
+`v_business_explorer` publica un contrato analítico explícito: mantiene las claves y atributos necesarios para segmentar,
+pero omite hashes, rutas de archivos y otros campos técnicos internos. Incluye bandas de conteo de reseñas y grupos de
+canales de contacto calculados una sola vez para reutilizarlos en visuales y consultas.
 
 Las vistas permanentes leen exclusivamente Gold. Los conteos por categoría principal se pueden sumar
 por extracción; los de categorías detectadas se superponen. La media de puntuación es una media

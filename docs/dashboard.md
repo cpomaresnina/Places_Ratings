@@ -6,52 +6,48 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 
 | Page | Purpose |
 |---|---|
-| Overview | Establishment counts, review coverage, missing review counts, median reviews and a rating/count scatter plot |
-| Business Explorer | Searchable establishment directory with category, study area, review band, rating and website-availability filters |
+| Overview | Run-level KPI cards for observed businesses, review coverage, median review count and missing review counts, plus category, coverage and rating/review visuals |
+| Business Explorer | Searchable establishment directory with category, study area, review band, rating, website availability and business-status filters |
 | Reputation & Digital Presence | Reported website, phone and hours coverage, and mean business rating by price level |
+| Segment & Geography | Reviewed-business counts by primary category and study zone, with a category-zone metric table |
+| Price & Review Depth | Categories with at least 10 reviews and rating/review metrics by ordinal price group |
+| Hours & Search Coverage | Detected search-category coverage diagnostics and regular opening-period detail |
 
-The directory intentionally omits Maps and review-action links from its displayed columns. Those fields remain in the dataset for possible future use. A filter listing thousands of URLs is not needed.
+The overview and the added analytical pages use semantic reporting views. Every dashboard dataset is explicitly scoped to `baseline_001` until the pipeline supports a run selector. This prevents cross-run duplication and mixed denominators. Search-category metrics overlap because the same business can be detected by more than one search category; do not add those category counts together.
+
+## Analytical interpretation
+
+- Use observed/sample language in titles and captions. The source is a purposive search sample, not a census of the city market.
+- Use `v_business_explorer` for metrics that count each business snapshot once. Use detected-category metrics only to diagnose search coverage.
+- Review coverage is the share with `review_count > 0`; missing counts remain distinct from zero.
+- Review counts are cumulative snapshots, not new reviews per time period. Do not sum them across runs.
+- Price level is ordinal and not a monetary amount. Compare ratings with subgroup sizes and reporting coverage visible.
+- Website, phone and opening-hour flags describe information reported by the source, not independently verified absence.
+- Opening intervals use the business's local time. `is_open_24_hours` marks the all-day representation.
+- The directory omits Maps and review-action URL columns because they are not needed for its analytical workflow.
 
 ## Import and access
 
 1. From the Databricks dashboards listing, choose **Import dashboard from file** and select the `.lvdash.json` export.
-2. Choose an available SQL warehouse. The importing identity needs access to the referenced Gold view.
-3. Run the `Business snapshots` dataset and inspect all three pages.
+2. Choose an available SQL warehouse. The importing identity needs access to the referenced Gold semantic views.
+3. Run the datasets and inspect all six pages, including the category/zone, price, opening-period and overlapping-category reports.
 4. Publish only after validating the draft. Publication and granting access are separate actions; a GitHub repository link does not give readers access to Databricks tables.
 
-To replace an existing draft, use **File actions → Replace**. Review the imported draft before republishing. The exported file is the draft configuration, so published visuals may lag behind a newly committed export. [Official import/export guide](https://docs.databricks.com/aws/en/dashboards/automate/import-export).
-
-## Filters and interpretation
-
-- Category and study-area filters support multiple selections. Clear page filters and cross-selections before comparing against baseline totals.
-- Review-count bands replace the numeric count slider so large outliers do not make low ranges difficult to select.
-- `Website Reported = false` means the API did not report a website, not that absence was verified.
-- The price chart pools categories when several categories are selected. Select one category for within-category price comparisons and inspect subgroup sizes with `semantic.v_price_reputation`.
-- The mean rating is equally weighted by establishment, not by number of individual reviews.
-- Reported-information charts use an average of 0/1 flags and percent formatting. Do not multiply by 100 a second time.
-
-## Review changes prepared on November 10
-
-The source export lacked category/zone controls on the third page and a business-status filter in the explorer. The reviewed export adds those controls and a price-coverage caveat, fixes ambiguous axis labels, and gives the median chart a visible title. No row-level source data or underlying Gold calculations were changed. URL columns remain omitted by design.
-
-The changes were checked structurally, not rendered in a live Databricks session. Import and verify before replacing the published version. No extraction filter is added yet, following the project's current one-baseline scope.
+To replace an existing draft, use **File actions > Replace**. Review the imported draft before republishing. The export is the dashboard configuration; a published dashboard may lag behind a newly committed export. See the [official import/export guide](https://docs.databricks.com/aws/en/dashboards/automate/import-export).
 
 ## Baseline acceptance checks
 
-With all filters cleared and only baseline_001 present:
+With all filters cleared and `baseline_001` selected by the dataset scope:
 
-- Businesses Identified: **1,314**.
-- Businesses with Unreported Review Counts: **303**.
+- Businesses identified: **1,314**.
+- Businesses with unreported review counts: **303**.
 - Restaurants: **598**.
 - Cafes + Sopocachi: **111**.
 - Bars & Pubs review coverage: approximately **83.52%**.
-- Business-status filter offers OPERATIONAL / CLOSED_TEMPORARILY as returned by the dataset.
-- Category/zone controls on the third page affect its charts.
-- Rating slider selections can exclude rows with missing ratings; review bands retain Not reported as a selectable group.
+- The business-status filter offers OPERATIONAL / CLOSED_TEMPORARILY as returned by the dataset.
+- The analytical views use the same run scope; detected-category totals can overlap.
 
-## Before multiple baselines
-
-The current dataset selects all runs from `semantic.v_business_explorer`. Add a single-run selector or scope the query before loading another run. Otherwise distinct-business counters and snapshot-based rates can describe different grains, and the directory can repeat establishments.
+The export has been checked structurally, not rendered in a live Databricks session. Import and verify before replacing a published dashboard.
 
 ## Portfolio evidence
 
