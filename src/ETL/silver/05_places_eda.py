@@ -22,8 +22,8 @@
 # MAGIC
 # MAGIC ## How to use
 # MAGIC Run sections in order. Read the Markdown before interpreting each output.
-# MAGIC Report figures from executed outputs, not from the reference counts above.
-# MAGIC No conclusions or business outcomes have been pre-filled.
+# MAGIC Analyst notes at the end summarize a previous baseline execution; refresh their figures
+# MAGIC against current outputs before relying on them.
 
 # COMMAND ----------
 
@@ -32,8 +32,7 @@
 # MAGIC Temporary views from another notebook are not guaranteed to exist in this session.
 # MAGIC The next standalone %run cell executes ./04_places_silver inline to create
 # MAGIC the same structured views here. It does not extract data or write tables.
-# MAGIC Both notebooks must be imported at the paths shown, without _clean in their names.
-# MAGIC If you renamed Silver, adjust this relative notebook path before executing.
+# MAGIC The relative path below must match the preparation notebook's location.
 
 # COMMAND ----------
 
@@ -605,7 +604,8 @@
 # MAGIC
 # MAGIC ### Silver consolidation decisions
 # MAGIC
-# MAGIC 1. Preserve all business observations and source lineage.
+# MAGIC 1. Keep all appearances and lineage in the temporary observation view; Bronze retains
+# MAGIC    the original responses for replay.
 # MAGIC 2. Create one business snapshot per `run_id + place_id`.
 # MAGIC 3. Select the latest whole observation by extraction timestamp.
 # MAGIC 4. Resolve timestamp ties deterministically using `query_key`
@@ -616,8 +616,8 @@
 # MAGIC 7. Apply no geographic exclusion; coordinates and search nuclei remain
 # MAGIC    available as context.
 # MAGIC
-# MAGIC These rules have been selected but persistent Silver tables have not
-# MAGIC yet been implemented at this stage.
+# MAGIC These rules are implemented in `06_places_silver_load.py`; the current workspace
+# MAGIC still needs to execute and validate that load.
 # MAGIC
 # MAGIC ### Business interpretation and limitations
 # MAGIC

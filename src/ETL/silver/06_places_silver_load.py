@@ -282,17 +282,11 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 5. Define the consolidated Delta table
-# MAGIC The empty SELECT derives nested column types from the validated source view.
-# MAGIC CREATE TABLE IF NOT EXISTS does not erase data or migrate an incompatible existing schema.
-# MAGIC The previous business_observations table is not read, updated or deleted here.
-
-
-
-# COMMAND ----------
 # MAGIC %md
 # MAGIC ## 5. Create or confirm the consolidated Silver table
-# MAGIC The DDL is maintained in ../../DDL/silver/06_places_silver_ddl.py and uses the validated source view prepared above.
+# MAGIC The DDL in ../../DDL/silver/06_places_silver_ddl.py derives its schema from the validated source view.
+# MAGIC CREATE TABLE IF NOT EXISTS does not erase data or migrate an incompatible schema.
+# MAGIC The previous business_observations table is not read, updated or deleted here.
 
 # COMMAND ----------
 # MAGIC %run "../../DDL/silver/06_places_silver_ddl"
@@ -411,13 +405,6 @@
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC select * from places_ratings.silver.business_snapshots
-
-
-
-# COMMAND ----------
-
 # MAGIC %md
 # MAGIC ## Expected current result
 # MAGIC - business_snapshots: 1,314 business rows for baseline_001.
@@ -428,11 +415,4 @@
 # MAGIC This notebook was structurally reviewed locally. Actual SQL execution and table
 # MAGIC counts must be verified in Databricks. No remote data or tables were changed here.
 # MAGIC After validation, the unused business_observations table may be removed separately.
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC select * from places_ratings.silver.business_snapshots
 
