@@ -1046,27 +1046,29 @@ print(f'Gold load scope: all Silver runs. Diagnostic run: {analysis_run_id}.')
 # MAGIC -- Compare business ratings across review-count bands within each category.
 # MAGIC WITH business_bands AS (
 # MAGIC     SELECT
-# MAGIC         *,
+# MAGIC         business.primary_category_name,
+# MAGIC         business.review_count,
+# MAGIC         business.rating,
 # MAGIC         CASE
-# MAGIC             WHEN review_count IS NULL THEN 6
-# MAGIC             WHEN review_count = 0 THEN 0
-# MAGIC             WHEN review_count <= 10 THEN 1
-# MAGIC             WHEN review_count <= 50 THEN 2
-# MAGIC             WHEN review_count <= 200 THEN 3
-# MAGIC             WHEN review_count <= 1000 THEN 4
+# MAGIC             WHEN business.review_count IS NULL THEN 6
+# MAGIC             WHEN business.review_count = 0 THEN 0
+# MAGIC             WHEN business.review_count <= 10 THEN 1
+# MAGIC             WHEN business.review_count <= 50 THEN 2
+# MAGIC             WHEN business.review_count <= 200 THEN 3
+# MAGIC             WHEN business.review_count <= 1000 THEN 4
 # MAGIC             ELSE 5
 # MAGIC         END AS band_order,
 # MAGIC         CASE
-# MAGIC             WHEN review_count IS NULL THEN 'No reportado'
-# MAGIC             WHEN review_count = 0 THEN '0'
-# MAGIC             WHEN review_count <= 10 THEN '1–10'
-# MAGIC             WHEN review_count <= 50 THEN '11–50'
-# MAGIC             WHEN review_count <= 200 THEN '51–200'
-# MAGIC             WHEN review_count <= 1000 THEN '201–1000'
+# MAGIC             WHEN business.review_count IS NULL THEN 'No reportado'
+# MAGIC             WHEN business.review_count = 0 THEN '0'
+# MAGIC             WHEN business.review_count <= 10 THEN '1–10'
+# MAGIC             WHEN business.review_count <= 50 THEN '11–50'
+# MAGIC             WHEN business.review_count <= 200 THEN '51–200'
+# MAGIC             WHEN business.review_count <= 1000 THEN '201–1000'
 # MAGIC             ELSE 'Más de 1000'
 # MAGIC         END AS review_count_band
-# MAGIC     FROM places_ratings.semantic.v_business_explorer
-# MAGIC     WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
+# MAGIC     FROM places_ratings.semantic.v_business_explorer AS business
+# MAGIC     WHERE business.run_id = (SELECT run_id FROM places_gold_run_parameters)
 # MAGIC )
 # MAGIC SELECT
 # MAGIC     primary_category_name,
