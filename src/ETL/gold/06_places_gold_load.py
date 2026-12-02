@@ -708,7 +708,7 @@
 # MAGIC %sql
 # MAGIC -- Stop if a previously loaded snapshot has changed instead of silently rewriting history.
 # MAGIC SELECT assert_true(COUNT(*) = 0,
-# MAGIC   'Existing Gold fact differs. Review source/rule changes before a deliberate rebuild.') AS immutable_fact_check
+# MAGIC   'Existing Gold fact differs. If it has the legacy schema, run src/migrations/001_reset_legacy_gold_fact.py once; otherwise review source/rule changes.') AS immutable_fact_check
 # MAGIC FROM gold_fact_source AS source
 # MAGIC JOIN places_ratings.gold.fact_business_snapshot AS target
 # MAGIC   ON target.business_key = source.business_key AND target.extraction_key = source.extraction_key
