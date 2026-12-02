@@ -3,7 +3,6 @@
 # [tool.databricks.environment]
 # environment_version = "6"
 # ///
-# COMMAND ----------
 # MAGIC %md
 # MAGIC # Places — Semantic views and reports
 # MAGIC Run after Gold has reconciled its physical tables. This notebook creates the semantic schema,
@@ -83,8 +82,8 @@
 # MAGIC JOIN places_ratings.gold.dim_zone AS z ON f.zone_key = z.zone_key
 # MAGIC JOIN places_ratings.gold.dim_price_level AS p ON f.price_level_key = p.price_level_key
 # MAGIC JOIN places_ratings.gold.dim_opening_hours AS h ON f.opening_hours_key = h.opening_hours_key;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -116,8 +115,8 @@
 # MAGIC FROM places_ratings.semantic.v_business_explorer AS e
 # MAGIC JOIN places_ratings.gold.dim_opening_hours_period AS p
 # MAGIC   ON e.opening_hours_key = p.opening_hours_key;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -129,8 +128,8 @@
 # MAGIC JOIN places_ratings.gold.bridge_business_category AS b
 # MAGIC   ON e.business_key = b.business_key AND e.extraction_key = b.extraction_key
 # MAGIC JOIN places_ratings.gold.dim_category AS c ON b.category_key = c.category_key;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -173,8 +172,8 @@
 # MAGIC     NULLIF(SUM(businesses_with_reviews) OVER (PARTITION BY run_id), 0), 2)
 # MAGIC     AS pct_of_run_businesses_with_reviews
 # MAGIC FROM category_metrics;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -269,8 +268,8 @@
 # MAGIC   COUNT_IF(has_phone) AS businesses_reporting_phone
 # MAGIC FROM places_ratings.semantic.v_business_category_memberships
 # MAGIC GROUP BY run_id, detected_category_key, detected_category_name;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -301,16 +300,16 @@
 # MAGIC     NULLIF(SUM(businesses) OVER (PARTITION BY run_id, primary_category_key), 0), 2)
 # MAGIC     AS pct_of_category_businesses
 # MAGIC FROM price_metrics;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
 # MAGIC %md
 # MAGIC ## Validate the semantic views and review analytical summaries
 # MAGIC These checks validate the semantic views across all runs. A NULL result from `assert_true` is success.
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -318,8 +317,8 @@
 # MAGIC SELECT assert_true(COUNT(*) > 0, 'No business snapshots are available in the semantic view.')
 # MAGIC   AS semantic_data_check
 # MAGIC FROM places_ratings.semantic.v_business_explorer;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -329,8 +328,8 @@
 # MAGIC FROM places_ratings.semantic.v_business_explorer
 # MAGIC GROUP BY run_id, primary_category_name, zone_name
 # MAGIC ORDER BY run_id, primary_category_name, businesses DESC;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -345,8 +344,8 @@
 # MAGIC   businesses_with_at_least_10_reviews, businesses_with_at_least_50_reviews
 # MAGIC FROM places_ratings.semantic.v_category_metrics
 # MAGIC ORDER BY run_id, pct_with_reviews DESC, businesses_with_reviews DESC;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -357,8 +356,8 @@
 # MAGIC FROM places_ratings.semantic.v_business_explorer
 # MAGIC WHERE rating IS NOT NULL AND review_count >= 30
 # MAGIC ORDER BY run_id, rating DESC, review_count DESC, place_id LIMIT 20;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -370,8 +369,8 @@
 # MAGIC GROUP BY run_id, business_key, extraction_key, place_id, business_name, primary_category_name
 # MAGIC HAVING COUNT(DISTINCT detected_category_key) = 2
 # MAGIC ORDER BY run_id, review_count DESC NULLS LAST;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -387,8 +386,8 @@
 # MAGIC FROM places_ratings.semantic.v_business_explorer
 # MAGIC GROUP BY run_id, zone_name, primary_category_name
 # MAGIC ORDER BY run_id, zone_name, pct_with_reviews DESC, businesses DESC;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -399,8 +398,8 @@
 # MAGIC   median_business_rating, mean_business_rating, median_review_count
 # MAGIC FROM places_ratings.semantic.v_price_reputation
 # MAGIC ORDER BY run_id, primary_category_name, price_order ASC NULLS LAST, price_level_name;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -436,8 +435,8 @@
 # MAGIC FROM business_bands
 # MAGIC GROUP BY run_id, primary_category_name, band_order, review_count_band
 # MAGIC ORDER BY run_id, primary_category_name, band_order;
-
-
+# MAGIC
+# MAGIC
 
 # COMMAND ----------
 
@@ -446,6 +445,6 @@
 # MAGIC Run this notebook after Gold completes. Re-running it replaces semantic views; it does not reload
 # MAGIC source data or alter Gold table rows. Analytical reports include `run_id` so each
 # MAGIC extraction remains distinguishable.
-
-
-
+# MAGIC
+# MAGIC
+# MAGIC

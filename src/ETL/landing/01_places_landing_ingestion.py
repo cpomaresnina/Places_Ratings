@@ -142,6 +142,15 @@ else:
 
 # COMMAND ----------
 
+# Publish the selected ID for downstream job tasks.
+dbutils.jobs.taskValues.set(
+    key="run_id",
+    value=config["run_id"]
+)
+print(f"Published run_id for downstream tasks: {config['run_id']}")
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC ## Operating notes
 # MAGIC NEW_BASELINE calls the Places API. The generate_new_run_id flag assigns the next numeric
