@@ -1,5 +1,7 @@
 # Project review — November 10, 2026
 
+> Historical snapshot from November 10, 2026. Several items listed as pending, including run handling, dashboard refresh and workspace job orchestration, have since been implemented. See the current [runbook](runbook.md), [dashboard guide](dashboard.md) and [`jobs/README.md`](../jobs/README.md) for the current workflow. The existing workspace Job still needs its generated, bound YAML resource added to this repository.
+
 ## Evidence and scope
 
 Reviewed GitHub `main` after the dashboard merge at commit `94fdaee681b1f65b702bcd0bf778f2066f1b34a1`. Inspected source modules, exported notebooks, configuration, Markdown and the dashboard JSON. Baseline results are the executed outputs supplied during development. No live Google calls, Databricks table queries or AWS operations were performed during this review.

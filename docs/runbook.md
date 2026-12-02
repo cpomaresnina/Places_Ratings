@@ -43,17 +43,17 @@ If the Gold ETL stops at `immutable_fact_check`, run `src/migrations/001_reset_l
 ## Current baseline order
 
 1. **Setup, if necessary:** `src/DDL/landing/00_places_landing_setup.ipynb`. Review resource names before execution.
-2. **Collection, only if necessary:** `src/ETL/landing/01_places_landing_ingestion.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/helpers`. The `run_mode` widget defaults to `REFRESH_EXISTING`, which makes no calls and writes no files. For a new collection, choose `NEW_BASELINE` and set `generate_new_run_id=true`; the notebook assigns the next numeric ID (`1`, `2`, `3`, ...). The generated ID is printed for downstream notebooks.
+2. **Collection, only if necessary:** `src/ETL/landing/01_places_landing_ingestion.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/helpers`. The `run_mode` widget defaults to `REFRESH_EXISTING`, which makes no calls and writes no files. For a new collection, choose `NEW_BASELINE` and set `generate_new_run_id=true`; the notebook assigns the next numeric ID (`1`, `2`, `3`, ...). In the Lakeflow Job, Landing publishes that ID as a task value for Bronze and Silver.
 3. Inspect planned/completed/pending queries, invalid files and duplicate query responses. The current configuration plans 315 requests and allows up to 315 per execution. For a one-call pilot, set `max_calls_per_run` to 1. To resume an incomplete collection, keep `NEW_BASELINE`, set `generate_new_run_id=false`, enter the printed ID and rerun.
 4. Each successful response is saved under `baselines/<run_id>/observed/...` with a run manifest. The `NEW_BASELINE` mode stops on an incomplete run so Bronze and Silver cannot load partial input.
 5. Run `src/ETL/bronze/02_places_bronze_load.py` with the selected `run_id`. It invokes `src/DDL/bronze/03_places_bronze_ddl.py`; the source path, response count and version checks come from that run's manifest.
 6. For optional exploratory review, run `src/ETL/silver/04_places_silver_eda.py`. Its `%run "./03_places_silver_prepare"` builds temporary views in the same session.
 7. Run `src/ETL/silver/05_places_silver_load.py` with the same `run_id`. It invokes `03_places_silver_prepare.py` in the same session and runs `src/DDL/silver/06_places_silver_ddl.py` before loading only that run into `places_ratings.silver.business_snapshots`.
 8. Run `src/ETL/gold/06_places_gold_load.py`. It reads all persisted Silver runs, invokes `src/DDL/gold/07_places_gold_ddl.py`, and reconciles dimensions, facts and bridge rows. It does not create semantic views.
-9. Run `src/ETL/semantic/07_places_semantic_build.py` with the selected `run_id`. It invokes `src/DDL/semantic/08_places_semantic_ddl.py`, refreshes the analytical views and runs semantic reports.
-10. Import `Dashboards/Places Ratings.lvdash.json`, select an available SQL warehouse and execute the dataset from `places_ratings.semantic.v_business_explorer`. Review pages/filters before publishing.
+9. Run `src/ETL/semantic/07_places_semantic_build.py` without a `run_id` parameter. It invokes `src/DDL/semantic/08_places_semantic_ddl.py`, refreshes all-run analytical views, including business-rating history, and runs reports across all runs.
+10. For a new dashboard version, replace/import `Dashboards/Places Ratings.lvdash.json`, review all eight pages and publish it. For each data run, the final Dashboard task refreshes the published dashboard after Semantic.
 
-The production orchestration path for an existing landing baseline is Bronze load → Silver load → Gold load → Semantic build. The ingestion notebook is conditional on needing a new collection; Silver preparation is invoked by the Silver load; EDA is optional and manual. Full-context Nearby responses are collected through the baseline notebook.
+The current Lakeflow Job orchestrates Landing ingestion -> Bronze load -> Silver load -> Gold load -> Semantic build -> Dashboard refresh. Landing defaults to a no-call refresh; override job parameters for a new baseline. Task values pass the automatically selected ID to Bronze and Silver. Silver invokes its preparation notebook; EDA remains optional and manual. See [`jobs/README.md`](../jobs/README.md) for bringing the workspace job under bundle source control.
 
 ## Expected reconciliation for baseline_001
 
@@ -79,12 +79,12 @@ Assertions return NULL on success and throw an error on failure. Stop on an erro
 
 ## New baselines and transformation-only reruns
 
-The Bronze and Silver loaders accept a `run_id`, verify its landing manifest and process only that run. Gold reconciles all persisted Silver runs. Run the semantic build after Gold to replace the views and refresh its reports; it does not reload data. Use these modes:
+The Bronze and Silver loaders accept a `run_id`, verify its landing manifest and process only that run. Gold reconciles all persisted Silver runs. Semantic views include all runs and are rebuilt after Gold; they do not reload data. Use these modes in the Lakeflow Job:
 
-- **`NEW_BASELINE`:** set `generate_new_run_id=true` to allocate the next numeric run ID. Landing makes API calls and freezes the selection definition in its manifest. Then run Bronze and Silver with that printed ID, run Gold across the persisted history, and run the semantic build with the selected ID. If collection stops early, disable automatic ID generation and resume with the same ID; downstream preflight checks reject incomplete input.
-- **`REFRESH_EXISTING`:** select an existing run ID and skip collection. Run Bronze and Silver against its saved landing files, then Gold and the semantic build. These insert-only MERGEs normally add zero rows when data and rules match. They do not erase or silently repair changed rows; immutable-content errors require investigation.
+- **`NEW_BASELINE`:** set `generate_new_run_id=true` to allocate the next numeric run ID. Landing makes API calls and freezes the selection definition in its manifest. The job passes the published ID to Bronze and Silver, then reconciles Gold, rebuilds Semantic and refreshes the dashboard. If collection stops early, set ID generation to false and resume with the same ID; downstream preflight checks reject incomplete input.
+- **`REFRESH_EXISTING`:** select an existing run ID and skip collection. The job runs Bronze and Silver against its saved landing files, then Gold, Semantic and dashboard refresh. Insert-only MERGEs normally add zero rows when data and rules match. They do not erase or silently repair changed rows; immutable-content errors require investigation.
 
-Before a new baseline, verify field-mask and selection changes deliberately, keep the old run folders, and confirm Gold's date dimension covers the collection timestamp (currently 2026-2031). The dashboard run selector lists available IDs, including legacy IDs such as `baseline_001` and new numeric IDs. Compare like-for-like establishments and sampling definitions before calculating growth; growth alone does not establish an NFC effect.
+Before a new baseline, verify field-mask and selection changes deliberately, keep old run folders, and confirm Gold date dimension covers the collection timestamp (currently 2026-2031). Standard dashboard pages show the latest numeric run; Run Comparison and Business Rating History span all runs. Compare like-for-like establishments and sampling definitions before calculating growth; rating change alone does not establish an NFC effect.
 
 ## Storage continuity
 

@@ -17,7 +17,7 @@ The business motivation is to investigate segments for a possible NFC review-cap
 | Establishments with a reported review count greater than zero | 1,011 |
 | Establishments with an unreported review count | 303 |
 | Gold dimensions / fact tables / bridges | 8 / 1 / 1 |
-| Dashboard pages | 6 |
+| Dashboard pages | 8 |
 
 Figures above come from executed outputs reviewed during project development. The repository includes code and dashboard configuration, not the underlying response files. The dashboard was published in the author's Databricks workspace; access to that workspace is required to view it there.
 
@@ -69,6 +69,7 @@ S3 is used for landing. Bronze, Silver and Gold are managed Delta tables in Data
 | [Gold model](docs/gold_model.md) | Dimensions, fact, bridge and historical behavior |
 | [Baseline findings](docs/baseline_results.md) | Final main-category results and interpretation |
 | [Dashboard guide](docs/dashboard.md) | Import, filters, validation and access |
+| [Job orchestration](jobs/README.md) | Current workflow and how to version the workspace-created job |
 | [Review and remaining work](docs/project_review.md) | Review evidence and prioritized follow-up |
 | [Portfolio case study](portfolio/places_ratings_case_study.md) | Project presentation for GitHub |
 | `config/places_baseline.json` | Current baseline definition |
@@ -81,8 +82,8 @@ S3 is used for landing. Bronze, Silver and Gold are managed Delta tables in Data
 | `src/ETL/silver/05_places_silver_load.py` | Consolidate and load Silver business snapshots |
 | `src/ETL/gold/06_places_gold_load.py` | Build and reconcile Gold dimensions, facts and bridge; invokes Gold DDL |
 | `src/ETL/semantic/07_places_semantic_build.py` | Create semantic schema, refresh analytical views and run reports after Gold |
-| `jobs/` | Reserved for Databricks job YAML definitions |
-| [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable six-page dashboard definition |
+| `jobs/` | Job workflow documentation and Databricks bundle YAML definitions |
+| [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable eight-page dashboard definition |
 
 Earlier trial collectors and their configurations have been removed from the active tree. The numbered ETL files identify pipeline stages; helper modules and optional EDA are not scheduled as independent production tasks.
 
@@ -90,7 +91,7 @@ Earlier trial collectors and their configurations have been removed from the act
 
 This is a Databricks project, not a standalone Python application. See the [execution guide](docs/runbook.md) for storage access, secret configuration and the exact order.
 
-For an existing verified landing baseline, orchestrate `02_places_bronze_load.py`, `05_places_silver_load.py`, `06_places_gold_load.py`, then `07_places_semantic_build.py`. The Silver load invokes `03_places_silver_prepare.py` in the same notebook session. `01_places_landing_ingestion.py` is only needed when collecting a new baseline, and `04_places_silver_eda.py` is for manual exploration. `00_places_landing_setup.ipynb` is a one-time prerequisite when storage is not configured. Import the dashboard export afterwards. Existing verified tables can be explored without making new API requests.
+The current Lakeflow Job in Databricks orchestrates Landing, Bronze, Silver, Gold, Semantic and dashboard refresh. The Silver load invokes `03_places_silver_prepare.py` in the same notebook session; `04_places_silver_eda.py` is for manual exploration, and `00_places_landing_setup.ipynb` is a one-time prerequisite when storage is not configured. The workspace job still needs its generated YAML resource added to `jobs/` before bundle-based changes can be source-controlled; see [Job orchestration](jobs/README.md).
 
 ## Limitations and next steps
 
@@ -99,7 +100,7 @@ For an existing verified landing baseline, orchestrate `02_places_bronze_load.py
 - A single baseline cannot demonstrate growth or the causal impact of NFC.
 - Price is reported for only 404 businesses; 62 businesses remain unclassified by the initial primary-type mapping.
 - Live API calls are disabled in notebook source. Credentials belong in Databricks Secrets; source-response files are not included in Git.
-- **Pending:** orchestration, an independent landing backup, run parameterization before a second extraction, and live revalidation after any dashboard replacement.
+- **Pending:** versioning the existing workspace job as a bound bundle resource, an independent landing backup, and live workspace validation of the new business-rating history page.
 
 ## Stack
 

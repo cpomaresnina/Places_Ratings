@@ -88,6 +88,46 @@
 # COMMAND ----------
 
 # MAGIC %sql
+# MAGIC -- Track reported business ratings across every chronologically ordered run.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_rating_history AS
+# MAGIC WITH run_timeline AS (
+# MAGIC   SELECT run_id, MIN(started_at_utc) AS run_started_at_utc
+# MAGIC   FROM places_ratings.semantic.v_business_explorer
+# MAGIC   GROUP BY run_id
+# MAGIC ), ordered_runs AS (
+# MAGIC   SELECT run_id, run_started_at_utc,
+# MAGIC     ROW_NUMBER() OVER (ORDER BY run_started_at_utc, run_id) AS run_sequence
+# MAGIC   FROM run_timeline
+# MAGIC ), rated_observations AS (
+# MAGIC   SELECT business.run_id, runs.run_sequence, runs.run_started_at_utc,
+# MAGIC     business.business_key, business.place_id, business.business_name,
+# MAGIC     concat(COALESCE(business.business_name, 'Name not reported'), ' | ', business.place_id)
+# MAGIC       AS business_selector,
+# MAGIC     business.rating, business.review_count,
+# MAGIC     LAG(business.rating) OVER (
+# MAGIC       PARTITION BY business.business_key ORDER BY runs.run_sequence
+# MAGIC     ) AS previous_rating,
+# MAGIC     FIRST_VALUE(business.rating) OVER (
+# MAGIC       PARTITION BY business.business_key ORDER BY runs.run_sequence
+# MAGIC       ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+# MAGIC     ) AS first_observed_rating
+# MAGIC   FROM places_ratings.semantic.v_business_explorer AS business
+# MAGIC   JOIN ordered_runs AS runs ON business.run_id = runs.run_id
+# MAGIC   WHERE business.rating IS NOT NULL
+# MAGIC )
+# MAGIC SELECT run_id, run_sequence, run_started_at_utc, business_key, place_id, business_name,
+# MAGIC   business_selector, rating, previous_rating,
+# MAGIC   rating - previous_rating AS rating_change_from_previous_observation,
+# MAGIC   first_observed_rating,
+# MAGIC   rating - first_observed_rating AS rating_change_since_first_observation,
+# MAGIC   review_count
+# MAGIC FROM rated_observations;
+# MAGIC
+# MAGIC
+
+# COMMAND ----------
+
+# MAGIC %sql
 # MAGIC -- Expose one scalar row per regular opening period without multiplying explorer facts.
 # MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_opening_hours_period AS
 # MAGIC SELECT e.run_id, e.extraction_key, e.business_key, e.place_id, e.business_name,

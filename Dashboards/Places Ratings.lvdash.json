@@ -178,7 +178,15 @@
       "queryLines": [
         "SELECT run_id, businesses, businesses_with_reviews, pct_with_reviews, businesses_with_zero_reviews, businesses_missing_review_count, pct_with_reviews_among_reported, median_review_count, p90_review_count, mean_review_count, median_business_rating, pct_reporting_rating, represented_zones, source_observations_represented FROM places_ratings.semantic.v_run_summary ORDER BY CASE WHEN TRY_CAST(run_id AS BIGINT) IS NULL THEN 1 ELSE 0 END, TRY_CAST(run_id AS BIGINT), run_id"
       ]
+    },
+    {
+        "name":  "a1000009",
+        "displayName":  "Business rating history",
+        "queryLines":  [
+                           "SELECT run_id, run_sequence, run_started_at_utc, business_key, place_id, business_name, business_selector, rating, previous_rating, rating_change_from_previous_observation, first_observed_rating, rating_change_since_first_observation, review_count FROM places_ratings.semantic.v_business_rating_history"
+                       ]
     }
+
   ],
   "pages": [
     {
@@ -2450,7 +2458,272 @@
       ],
       "pageType": "PAGE_TYPE_CANVAS",
       "layoutVersion": "GRID_V1"
+    },
+    {
+        "name":  "b4a29e73",
+        "displayName":  "Business Rating History",
+        "layout":  [
+                       {
+                           "widget":  {
+                                          "name":  "history-business-filter",
+                                          "queries":  [
+                                                          {
+                                                              "name":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000009_business_selector",
+                                                              "query":  {
+                                                                            "datasetName":  "a1000009",
+                                                                            "fields":  [
+                                                                                           {
+                                                                                               "name":  "business_selector",
+                                                                                               "expression":  "`business_selector`"
+                                                                                           }
+                                                                                       ],
+                                                                            "disaggregated":  false
+                                                                        }
+                                                          }
+                                                      ],
+                                          "spec":  {
+                                                       "version":  2,
+                                                       "frame":  {
+                                                                     "showTitle":  true,
+                                                                     "title":  {
+                                                                                   "value":  "Business (name | Place ID):",
+                                                                                   "fields":  [
+
+                                                                                              ]
+                                                                               }
+                                                                 },
+                                                       "widgetType":  "filter-single-select",
+                                                       "encodings":  {
+                                                                         "fields":  [
+                                                                                        {
+                                                                                            "fieldName":  "business_selector",
+                                                                                            "displayName":  "Business",
+                                                                                            "queryName":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000009_business_selector"
+                                                                                        }
+                                                                                    ]
+                                                                     }
+                                                   }
+                                      },
+                           "position":  {
+                                            "x":  0,
+                                            "y":  0,
+                                            "width":  12,
+                                            "height":  1
+                                        }
+                       },
+                       {
+                           "widget":  {
+                                          "name":  "business-rating-over-time",
+                                          "queries":  [
+                                                          {
+                                                              "name":  "main_query",
+                                                              "query":  {
+                                                                            "datasetName":  "a1000009",
+                                                                            "fields":  [
+                                                                                           {
+                                                                                               "name":  "run_id",
+                                                                                               "expression":  "`run_id`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "run_sequence",
+                                                                                               "expression":  "`run_sequence`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "average_rating",
+                                                                                               "expression":  "AVG(`rating`)"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "average_rating_change",
+                                                                                               "expression":  "AVG(`rating_change_from_previous_observation`)"
+                                                                                           }
+                                                                                       ],
+                                                                            "disaggregated":  false
+                                                                        }
+                                                          }
+                                                      ],
+                                          "spec":  {
+                                                       "version":  3,
+                                                       "frame":  {
+                                                                     "showTitle":  true,
+                                                                     "title":  {
+                                                                                   "value":  "Rating by Run",
+                                                                                   "fields":  [
+
+                                                                                              ]
+                                                                               }
+                                                                 },
+                                                       "widgetType":  "line",
+                                                       "encodings":  {
+                                                                         "x":  {
+                                                                                   "fieldName":  "run_sequence",
+                                                                                   "displayName":  "Chronological run",
+                                                                                   "scale":  {
+                                                                                                 "type":  "quantitative"
+                                                                                             }
+                                                                               },
+                                                                         "y":  {
+                                                                                   "fieldName":  "average_rating",
+                                                                                   "displayName":  "Rating (1–5)",
+                                                                                   "scale":  {
+                                                                                                 "type":  "quantitative"
+                                                                                             }
+                                                                               },
+                                                                         "extra":  [
+                                                                                       {
+                                                                                           "fieldName":  "run_id",
+                                                                                           "displayName":  "Run ID"
+                                                                                       },
+                                                                                       {
+                                                                                           "fieldName":  "average_rating_change",
+                                                                                           "displayName":  "Average change vs previous observation"
+                                                                                       }
+                                                                                   ]
+                                                                     },
+                                                       "data":  {
+                                                                    "queryName":  "main_query"
+                                                                }
+                                                   }
+                                      },
+                           "position":  {
+                                            "x":  0,
+                                            "y":  1,
+                                            "width":  12,
+                                            "height":  7
+                                        }
+                       },
+                       {
+                           "widget":  {
+                                          "name":  "business-rating-history-detail",
+                                          "queries":  [
+                                                          {
+                                                              "name":  "main_query",
+                                                              "query":  {
+                                                                            "datasetName":  "a1000009",
+                                                                            "fields":  [
+                                                                                           {
+                                                                                               "name":  "run_id",
+                                                                                               "expression":  "`run_id`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "run_sequence",
+                                                                                               "expression":  "`run_sequence`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "run_started_at_utc",
+                                                                                               "expression":  "`run_started_at_utc`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "business_name",
+                                                                                               "expression":  "`business_name`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "place_id",
+                                                                                               "expression":  "`place_id`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "rating",
+                                                                                               "expression":  "`rating`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "previous_rating",
+                                                                                               "expression":  "`previous_rating`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "rating_change_from_previous_observation",
+                                                                                               "expression":  "`rating_change_from_previous_observation`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "rating_change_since_first_observation",
+                                                                                               "expression":  "`rating_change_since_first_observation`"
+                                                                                           },
+                                                                                           {
+                                                                                               "name":  "review_count",
+                                                                                               "expression":  "`review_count`"
+                                                                                           }
+                                                                                       ],
+                                                                            "disaggregated":  true,
+                                                                            "orders":  [
+                                                                                           {
+                                                                                               "direction":  "ASC",
+                                                                                               "expression":  "`run_sequence`"
+                                                                                           }
+                                                                                       ]
+                                                                        }
+                                                          }
+                                                      ],
+                                          "spec":  {
+                                                       "version":  2,
+                                                       "frame":  {
+                                                                     "showTitle":  true,
+                                                                     "title":  {
+                                                                                   "value":  "Rating observations and changes",
+                                                                                   "fields":  [
+
+                                                                                              ]
+                                                                               }
+                                                                 },
+                                                       "widgetType":  "table",
+                                                       "encodings":  {
+                                                                         "columns":  [
+                                                                                         {
+                                                                                             "fieldName":  "run_id",
+                                                                                             "displayName":  "Run ID"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "run_sequence",
+                                                                                             "displayName":  "Run order"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "run_started_at_utc",
+                                                                                             "displayName":  "Run started (UTC)"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "business_name",
+                                                                                             "displayName":  "Business"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "place_id",
+                                                                                             "displayName":  "Place ID"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "rating",
+                                                                                             "displayName":  "Rating"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "previous_rating",
+                                                                                             "displayName":  "Previous rating"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "rating_change_from_previous_observation",
+                                                                                             "displayName":  "Change vs previous detected run"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "rating_change_since_first_observation",
+                                                                                             "displayName":  "Change vs first detected run"
+                                                                                         },
+                                                                                         {
+                                                                                             "fieldName":  "review_count",
+                                                                                             "displayName":  "Review count"
+                                                                                         }
+                                                                                     ]
+                                                                     },
+                                                       "data":  {
+                                                                    "queryName":  "main_query"
+                                                                }
+                                                   }
+                                      },
+                           "position":  {
+                                            "x":  0,
+                                            "y":  8,
+                                            "width":  12,
+                                            "height":  7
+                                        }
+                       }
+                   ],
+        "pageType":  "PAGE_TYPE_CANVAS",
+        "layoutVersion":  "GRID_V1"
     }
+
   ],
   "uiSettings": {
     "theme": {
