@@ -79,8 +79,8 @@ S3 is used for landing. Bronze, Silver and Gold are managed Delta tables in Data
 | `src/ETL/silver/03_places_silver_prepare.py` | Prepare temporary Silver observation views; invoked by the Silver load notebook |
 | `src/ETL/silver/04_places_silver_eda.py` | Optional exploratory analysis; not part of scheduled orchestration |
 | `src/ETL/silver/05_places_silver_load.py` | Consolidate and load Silver business snapshots |
-| `src/ETL/gold/06_places_gold_load.py` | Build and load Gold; invokes Gold DDL and refreshes semantic views |
-| `src/semantic/places_semantic_views.py` | Semantic view definitions invoked from the Gold notebook |
+| `src/ETL/gold/06_places_gold_load.py` | Build and reconcile Gold dimensions, facts and bridge; invokes Gold DDL |
+| `src/ETL/semantic/07_places_semantic_build.py` | Create semantic schema, refresh analytical views and run reports after Gold |
 | `jobs/` | Reserved for Databricks job YAML definitions |
 | [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable six-page dashboard definition |
 
@@ -90,7 +90,7 @@ Earlier trial collectors and their configurations have been removed from the act
 
 This is a Databricks project, not a standalone Python application. See the [execution guide](docs/runbook.md) for storage access, secret configuration and the exact order.
 
-For an existing verified landing baseline, orchestrate `02_places_bronze_load.py`, `05_places_silver_load.py`, then `06_places_gold_load.py`. The Silver load invokes `03_places_silver_prepare.py` in the same notebook session. `01_places_landing_ingestion.py` is only needed when collecting a new baseline, and `04_places_silver_eda.py` is for manual exploration. `00_places_landing_setup.ipynb` is a one-time prerequisite when storage is not configured. Import the dashboard export afterwards. Existing verified tables can be explored without making new API requests.
+For an existing verified landing baseline, orchestrate `02_places_bronze_load.py`, `05_places_silver_load.py`, `06_places_gold_load.py`, then `07_places_semantic_build.py`. The Silver load invokes `03_places_silver_prepare.py` in the same notebook session. `01_places_landing_ingestion.py` is only needed when collecting a new baseline, and `04_places_silver_eda.py` is for manual exploration. `00_places_landing_setup.ipynb` is a one-time prerequisite when storage is not configured. Import the dashboard export afterwards. Existing verified tables can be explored without making new API requests.
 
 ## Limitations and next steps
 

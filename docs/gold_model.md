@@ -4,7 +4,8 @@
 
 Importar `src/ETL/gold/06_places_gold_load.py` como notebook en Databricks y ejecutar de arriba abajo.
 La única fuente es `places_ratings.silver.business_snapshots`, ya persistida. No se llama a Google
-ni se relee S3. Las tablas nuevas son Delta administradas en `places_ratings.gold`.
+ni se relee S3. Las tablas nuevas son Delta administradas en `places_ratings.gold`. Las vistas
+consumer-facing se crean después con `src/ETL/semantic/07_places_semantic_build.py`.
 
 ## Relaciones
 

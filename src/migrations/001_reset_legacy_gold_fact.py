@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC Run this notebook once if `fact_business_snapshot` was created with the earlier
 # MAGIC fact schema. It removes the Gold fact table and its dependent semantic views.
-# MAGIC Silver remains the source of truth; the current Gold ETL recreates the fact and views.
+# MAGIC Silver remains the source of truth; Gold rebuilds the fact and the semantic ETL rebuilds its views.
 # MAGIC Do not include this notebook in routine orchestration or run it after migration.
 
 # COMMAND ----------

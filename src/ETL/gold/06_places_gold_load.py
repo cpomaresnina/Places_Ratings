@@ -4,11 +4,11 @@
 # environment_version = "6"
 # ///
 # MAGIC %md
-# MAGIC # Places — Gold: dimensional model and analytical views
+# MAGIC # Places — Gold physical model and loads
 # MAGIC
 # MAGIC ## Purpose and execution
 # MAGIC Run from top to bottom after loading `places_ratings.silver.business_snapshots`.
-# MAGIC This notebook prepares Gold source views, invokes stage-specific DDL, loads dimensions/facts/bridge, then refreshes semantic views. It makes no API calls or S3 reads.
+# MAGIC This notebook prepares Gold source views, invokes Gold DDL and reconciles dimensions/facts/bridge. Semantic views are built separately after Gold completes. It makes no API calls or S3 reads.
 # MAGIC The invoked DDL notebook creates managed Delta tables in `places_ratings.gold`.
 # MAGIC It reads every run currently persisted in consolidated Silver; it does not create a new extraction.
 # MAGIC
@@ -16,7 +16,7 @@
 # MAGIC extraction, UTC observation date, price level, assigned zone and opening-hours schedule.
 # MAGIC Opening periods are scalar detail rows under the schedule dimension; the fact stays one row.
 # MAGIC A bridge retains retrieval-category memberships separately from the analytical category.
-# MAGIC All persistent semantic views read Gold only.
+# MAGIC The separate semantic ETL notebook publishes views over Gold only.
 # MAGIC
 # MAGIC ## Loading rules
 # MAGIC - Deterministic SHA-256 keys identify businesses and extractions; lookup codes are stable keys
@@ -33,26 +33,6 @@
 # MAGIC   detected nucleus (great-circle distance). This is search attribution, not official boundaries.
 # MAGIC - Do not modify classification rules for an already loaded run without a deliberate Gold rebuild.
 # MAGIC
-# MAGIC This notebook loads every run persisted in Silver. Use the optional `run_id` parameter
-# MAGIC to focus its end-of-notebook diagnostic queries; it does not limit the Gold load.
-# MAGIC Successful assert_true returns NULL.
-
-
-
-# COMMAND ----------
-
-import re
-
-if 'run_id' not in dbutils.widgets.getAll():
-    dbutils.widgets.text('run_id', 'baseline_001')
-analysis_run_id = dbutils.widgets.get('run_id').strip()
-if not re.fullmatch(r'[A-Za-z0-9_-]+', analysis_run_id):
-    raise ValueError('run_id must contain only letters, numbers, hyphens or underscores.')
-spark.createDataFrame([(analysis_run_id,)], ['run_id']).createOrReplaceTempView(
-    'places_gold_run_parameters'
-)
-print(f'Gold load scope: all Silver runs. Diagnostic run: {analysis_run_id}.')
-
 # COMMAND ----------
 # MAGIC %sql
 # MAGIC -- Keep timestamps and date-derived keys consistent with the UTC extraction metadata.
@@ -872,51 +852,9 @@ print(f'Gold load scope: all Silver runs. Diagnostic run: {analysis_run_id}.')
 
 
 # COMMAND ----------
-# MAGIC %md
-# MAGIC ## 5. Create and refresh the semantic layer
-
-# COMMAND ----------
-# MAGIC %run "../../DDL/semantic/08_places_semantic_ddl"
-
-# COMMAND ----------
-# MAGIC %run "../../semantic/places_semantic_views"
-
-# COMMAND ----------
 
 # MAGIC %md
-# MAGIC ### Semantic view behavior
-# MAGIC `v_business_explorer` has one row per fact and supports rankings, filters and scatter plots.
-# MAGIC It uses the latest business description (SCD1), with historical capture metrics/context.
-# MAGIC Opening-hours status is scalar in the explorer; `v_business_opening_hours_period` exposes
-# MAGIC one row per schedule interval for queries that need opening and closing times.
-# MAGIC `v_business_category_memberships` expands retrieval categories and can repeat businesses.
-# MAGIC Summary views always group by extraction; no implicit mixing of different snapshots.
-# MAGIC Missing review counts are excluded from review medians, not replaced with zero.
-# MAGIC Price comparisons stay within the primary category and retain missing-price groups.
-# MAGIC
-# MAGIC ### Hypothesis: presence, volume and observed prospect pool
-# MAGIC No single statistic determines the hypothesis. Compare these complementary indicators:
-# MAGIC - Presence: businesses with at least one reported review / all sampled businesses in the category.
-# MAGIC   This is observed coverage of businesses with reviews; missing values do not establish the absence of reviews.
-# MAGIC - Data availability: reported counts / all businesses. Reported zero counts, counts of at least one, and missing counts
-# MAGIC   are kept separate. A second percentage of businesses with reviews uses only businesses with a reported count;
-# MAGIC   read its denominator carefully, especially when no explicit zero was returned.
-# MAGIC - Volume: median and mean counts among businesses with a reported count, including explicit zero.
-# MAGIC - Observed pool: number of businesses with reviews, their share of all businesses with reviews
-# MAGIC   in the run, and counts reaching illustrative thresholds of 10 and 50 reviews.
-# MAGIC   These thresholds are exploratory filters, not validated NFC purchase criteria.
-# MAGIC
-# MAGIC Within-category review coverage and share of the reviewed-business pool answer different questions:
-# MAGIC the first compares rates within each category; the second describes the composition of this sample.
-# MAGIC They do not measure population market share. Discovery limits and non-random sampling still apply.
-# MAGIC Display `Por clasificar` separately. Do not sum across different runs.
-
-
-
-# COMMAND ----------
-
-# MAGIC %md
-# MAGIC ## 6. Inspect the result
+# MAGIC ## 5. Inspect the result
 # MAGIC Reconciliation totals are reported by run; expected counts can differ between baselines.
 # MAGIC Main-category counts are mutually exclusive and can sum to the extraction total.
 # MAGIC They may differ from EDA retrieval-category counts; those remain available through the bridge.
@@ -941,161 +879,14 @@ print(f'Gold load scope: all Silver runs. Diagnostic run: {analysis_run_id}.')
 
 # COMMAND ----------
 
-# MAGIC %sql
-# MAGIC -- Inspect classification and zone coverage without excluding unresolved businesses.
-# MAGIC SELECT run_id, primary_category_name, zone_name, COUNT(*) AS businesses
-# MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC GROUP BY run_id, primary_category_name, zone_name
-# MAGIC ORDER BY run_id, primary_category_name, businesses DESC;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Compare coverage of businesses with reviews, volume and observed pool size for the hypothesis.
-# MAGIC SELECT primary_category_name, businesses,
-# MAGIC   businesses_with_reviews, businesses_with_zero_reviews,
-# MAGIC   businesses_missing_review_count, pct_with_reviews,
-# MAGIC   pct_missing_review_count, pct_with_reviews_among_reported,
-# MAGIC   median_review_count, mean_review_count,
-# MAGIC   pct_of_run_businesses_with_reviews,
-# MAGIC   businesses_with_at_least_10_reviews, businesses_with_at_least_50_reviews
-# MAGIC FROM places_ratings.semantic.v_category_metrics
-# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC ORDER BY pct_with_reviews DESC, businesses_with_reviews DESC;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Inspect highly rated businesses using an illustrative minimum of 30 reported reviews.
-# MAGIC SELECT business_name, primary_category_name, rating, review_count,
-# MAGIC   price_level_name, zone_name, google_maps_uri
-# MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC   AND rating IS NOT NULL AND review_count >= 30
-# MAGIC ORDER BY rating DESC, review_count DESC, place_id LIMIT 20;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Find businesses detected in both cafe and restaurant searches using Gold only.
-# MAGIC SELECT place_id, business_name, primary_category_name, MAX(review_count) AS review_count
-# MAGIC FROM places_ratings.semantic.v_business_category_memberships
-# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC   AND detected_category_key IN ('cafes', 'restaurants')
-# MAGIC GROUP BY business_key, extraction_key, place_id, business_name, primary_category_name
-# MAGIC HAVING COUNT(DISTINCT detected_category_key) = 2
-# MAGIC ORDER BY review_count DESC NULLS LAST;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Compare review coverage and volume by assigned zone and primary category.
-# MAGIC SELECT
-# MAGIC     zone_name,
-# MAGIC     primary_category_name,
-# MAGIC     COUNT(*) AS businesses,
-# MAGIC     COUNT_IF(review_count > 0) AS businesses_with_reviews,
-# MAGIC     COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
-# MAGIC     ROUND(
-# MAGIC         100.0 * COUNT_IF(review_count > 0) / COUNT(*),
-# MAGIC         2
-# MAGIC     ) AS pct_with_reviews,
-# MAGIC     percentile_cont(0.5)
-# MAGIC         WITHIN GROUP (ORDER BY review_count) AS median_review_count,
-# MAGIC     COUNT_IF(review_count >= 50) AS businesses_with_at_least_50_reviews
-# MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC GROUP BY zone_name, primary_category_name
-# MAGIC ORDER BY zone_name, pct_with_reviews DESC, businesses DESC;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Compare business ratings and review volume across price levels within each category.
-# MAGIC SELECT
-# MAGIC     primary_category_name,
-# MAGIC     price_level_name,
-# MAGIC     businesses,
-# MAGIC     businesses_with_rating,
-# MAGIC     businesses_with_review_count,
-# MAGIC     median_business_rating,
-# MAGIC     round(mean_business_rating,2) AS mean_business_rating,
-# MAGIC     median_review_count
-# MAGIC FROM places_ratings.semantic.v_price_reputation
-# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC ORDER BY
-# MAGIC     primary_category_name,
-# MAGIC     price_order ASC NULLS LAST,
-# MAGIC     price_level_name;
-
-
-
-# COMMAND ----------
-
-# MAGIC %sql
-# MAGIC -- Compare business ratings across review-count bands within each category.
-# MAGIC WITH business_bands AS (
-# MAGIC     SELECT
-# MAGIC         business.primary_category_name,
-# MAGIC         business.review_count,
-# MAGIC         business.rating,
-# MAGIC         CASE
-# MAGIC             WHEN business.review_count IS NULL THEN 6
-# MAGIC             WHEN business.review_count = 0 THEN 0
-# MAGIC             WHEN business.review_count <= 10 THEN 1
-# MAGIC             WHEN business.review_count <= 50 THEN 2
-# MAGIC             WHEN business.review_count <= 200 THEN 3
-# MAGIC             WHEN business.review_count <= 1000 THEN 4
-# MAGIC             ELSE 5
-# MAGIC         END AS band_order,
-# MAGIC         CASE
-# MAGIC             WHEN business.review_count IS NULL THEN 'No reportado'
-# MAGIC             WHEN business.review_count = 0 THEN '0'
-# MAGIC             WHEN business.review_count <= 10 THEN '1–10'
-# MAGIC             WHEN business.review_count <= 50 THEN '11–50'
-# MAGIC             WHEN business.review_count <= 200 THEN '51–200'
-# MAGIC             WHEN business.review_count <= 1000 THEN '201–1000'
-# MAGIC             ELSE 'Más de 1000'
-# MAGIC         END AS review_count_band
-# MAGIC     FROM places_ratings.semantic.v_business_explorer AS business
-# MAGIC     WHERE business.run_id = (SELECT run_id FROM places_gold_run_parameters)
-# MAGIC )
-# MAGIC SELECT
-# MAGIC     primary_category_name,
-# MAGIC     review_count_band,
-# MAGIC     COUNT(*) AS businesses,
-# MAGIC     COUNT(rating) AS businesses_with_rating,
-# MAGIC     ROUND(
-# MAGIC         percentile_cont(0.5)
-# MAGIC             WITHIN GROUP (ORDER BY rating),
-# MAGIC         2
-# MAGIC     ) AS median_business_rating,
-# MAGIC     ROUND(AVG(rating), 2) AS mean_business_rating
-# MAGIC FROM business_bands
-# MAGIC GROUP BY primary_category_name, band_order, review_count_band
-# MAGIC ORDER BY primary_category_name, band_order;
-
-
-
-# COMMAND ----------
-
 # MAGIC %md
 # MAGIC ## Completion and limitations
-# MAGIC Run this notebook again to verify that fact and bridge MERGEs insert zero rows.
+# MAGIC Rerun this notebook to reconcile Gold tables. Run `src/ETL/semantic/07_places_semantic_build.py` afterward to rebuild analytical views.
 # MAGIC Do not commit API keys. This notebook neither reads nor stores credentials.
 # MAGIC Historical growth needs a second extraction; do not derive growth from repeated query appearances.
 # MAGIC The discovery cap means the sample is not a census. Price availability and zone attribution must
-# MAGIC remain visible when interpreting results. Gold is ready for exploratory dashboards, not proof
+# MAGIC remain visible when interpreting results. Gold tables are ready for the separate semantic
+# MAGIC build and exploratory dashboards, not proof
 # MAGIC that reviews, prices or website presence cause business performance or demand for NFC.
 # MAGIC
 # MAGIC The notebook was generated and structurally reviewed locally; actual Spark SQL execution and
