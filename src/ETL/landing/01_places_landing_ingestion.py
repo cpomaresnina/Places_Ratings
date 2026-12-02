@@ -7,13 +7,13 @@
 # MAGIC # Landing ingestion — full-context baseline
 # MAGIC Collect all agreed discovery and context fields in each Nearby Search response.
 # MAGIC Five commercial nuclei × seven categories × nine points = 315 planned requests.
-# MAGIC Output: landing/source_files/baselines/baseline_001/observed/...
+# MAGIC Output: landing/source_files/baselines/<run_id>/observed/...
 # MAGIC Previous discovery files, enrichment files and Delta tables remain unchanged.
-# MAGIC Default Run all only inspects the plan. Current config permits up to 315 live calls.
-# MAGIC For a new pilot, explicitly set max_calls_per_run to 1 before enabling collection.
+# MAGIC REFRESH_EXISTING only inspects the plan. NEW_BASELINE permits up to 315 live calls
+# MAGIC under the current configuration; lower max_calls_per_run for a one-call pilot.
 # MAGIC A fixed run_id supports resume across dates; timestamps reflect actual collection.
 # MAGIC After validation, Bronze must load only this selected baseline, not all runs.
-# MAGIC Bronze and Silver currently load baseline_001; do not repeat the earlier trial collectors.
+# MAGIC Bronze and Silver load only the selected run; Gold reconciles all persisted runs.
 
 # COMMAND ----------
 
@@ -38,11 +38,45 @@ importlib.reload(baseline_collector)
 
 # COMMAND ----------
 
-# Load the fixed baseline definition with live extraction disabled.
+# Load the reusable query-plan template. Each run freezes its definition in its manifest.
 with (REPO_ROOT / 'config/places_baseline.json').open(encoding='utf-8') as file:
     config = json.load(file)
 
-RUN_LIVE_EXTRACTION = False
+if 'run_mode' not in dbutils.widgets.getAll():
+    dbutils.widgets.dropdown('run_mode', 'REFRESH_EXISTING',
+                             ['REFRESH_EXISTING', 'NEW_BASELINE'])
+if 'run_id' not in dbutils.widgets.getAll():
+    dbutils.widgets.text('run_id', '')
+
+run_mode = dbutils.widgets.get('run_mode').strip().upper()
+requested_run_id = dbutils.widgets.get('run_id').strip()
+if run_mode not in {'REFRESH_EXISTING', 'NEW_BASELINE'}:
+    raise ValueError('run_mode must be REFRESH_EXISTING or NEW_BASELINE.')
+
+if run_mode == 'NEW_BASELINE' and not requested_run_id:
+    raise ValueError('NEW_BASELINE requires a unique run_id from the operator or workflow.')
+elif run_mode == 'REFRESH_EXISTING' and not requested_run_id:
+    requested_run_id = config['run_id']
+
+if (run_mode == 'NEW_BASELINE'
+        and requested_run_id == config['run_id']
+        and not (Path(config['landing_path']) / 'baselines' / requested_run_id
+                 / 'run_manifest.json').is_file()):
+    raise ValueError('Choose a new run_id; the configured baseline ID is reserved for its existing run.')
+
+from src.ETL.landing.helpers.run_parameters import validate_run_id
+config['run_id'] = validate_run_id(requested_run_id)
+
+# Always honor the frozen definition for a run already in progress or being refreshed.
+manifest_path = (Path(config['landing_path']) / 'baselines' / config['run_id']
+                 / 'run_manifest.json')
+if manifest_path.is_file():
+    with manifest_path.open(encoding='utf-8') as file:
+        manifest = json.load(file)
+    definition = manifest.get('definition', {})
+    if definition.get('run_id') != config['run_id']:
+        raise ValueError('Run manifest does not match the selected run_id.')
+    config.update(definition)
 
 # COMMAND ----------
 
@@ -71,34 +105,39 @@ status = show_baseline_plan()
 
 # COMMAND ----------
 
-# Execute only a deliberately enabled batch, then recheck persisted progress.
-try:
-    if status['errors'] or status['duplicate_response_files']:
-        raise RuntimeError('Review the baseline inventory before continuing.')
-    if RUN_LIVE_EXTRACTION:
-        baseline_collector.execute_baseline(
-            config,
-            api_key_provider=lambda: dbutils.secrets.get(
-                scope=config['secret_scope'], key=config['secret_key']
-            ),
-            enabled=True
+# Collect only in NEW_BASELINE mode. Existing-run processing belongs to Bronze/Silver/Gold.
+if status['errors'] or status['duplicate_response_files']:
+    raise RuntimeError('Review the landing inventory before continuing.')
+if run_mode == 'NEW_BASELINE':
+    if not status['pending']:
+        raise RuntimeError(
+            'This run is already complete. Choose REFRESH_EXISTING or provide a new run_id.'
         )
-        show_baseline_plan()
-    else:
-        print('Plan only: no Google calls and no files written.')
-finally:
-    RUN_LIVE_EXTRACTION = False
+    baseline_collector.execute_baseline(
+        config,
+        api_key_provider=lambda: dbutils.secrets.get(
+            scope=config['secret_scope'], key=config['secret_key']
+        ),
+        enabled=True
+    )
+    status = show_baseline_plan()
+    if status['errors'] or status['duplicate_response_files'] or status['pending']:
+        raise RuntimeError(
+            'Collection is incomplete. Resume NEW_BASELINE with the same run_id; '
+            'Bronze/Silver must not load a partial baseline.'
+        )
+else:
+    print('REFRESH_EXISTING: no API calls and no files written.')
 
 # COMMAND ----------
 
 # MAGIC %md
 # MAGIC ## Operating notes
-# MAGIC Keep run_id unchanged when resuming. Limits and delays may change, but selection
-# MAGIC changes require a new run_id after collection begins. Configuration is frozen in
-# MAGIC the run manifest. For a future monthly snapshot choose a new run_id and retain the old one.
+# MAGIC NEW_BASELINE calls the Places API. If it stops with queries pending, rerun with the same
+# MAGIC run_id to resume. Selection changes require a new ID because the manifest freezes the run.
+# MAGIC REFRESH_EXISTING performs no calls or file writes; run Bronze, Silver and Gold for that ID.
 # MAGIC Run only one collector at a time. A timeout or persistence failure can still require
 # MAGIC repeating a billable call. No automatic retries are performed.
-# MAGIC Restore the source flag to False before saving or committing.
 # MAGIC An omitted field is unknown; explicit false and zero are preserved as values.
 # MAGIC Field availability is counted across appearances, not deduplicated businesses.
 # MAGIC Reaching the 20-result limit signals potentially incomplete search coverage.

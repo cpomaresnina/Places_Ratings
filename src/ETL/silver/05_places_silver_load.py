@@ -8,7 +8,7 @@
 # MAGIC
 # MAGIC ## Purpose
 # MAGIC Persist the post-EDA result: one row per `(run_id, place_id)`.
-# MAGIC For baseline_001 the validated source contains 1,314 distinct businesses.
+# MAGIC The selected run is provided through the `run_id` notebook parameter.
 # MAGIC The 3,272 appearances remain an intermediate view; this notebook does not persist
 # MAGIC an observations table. Original responses and lineage remain available in Bronze.
 # MAGIC
@@ -396,7 +396,7 @@
 # MAGIC     price_level,
 # MAGIC     source_observation_count
 # MAGIC FROM places_ratings.silver.business_snapshots
-# MAGIC WHERE run_id = 'baseline_001'
+# MAGIC WHERE run_id = (SELECT run_id FROM places_run_parameters)
 # MAGIC ORDER BY business_name, place_id
 # MAGIC LIMIT 20;
 
@@ -405,11 +405,11 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Expected current result
-# MAGIC - business_snapshots: 1,314 business rows for baseline_001.
-# MAGIC - source_observations_accounted_for: 3,272, stored as counts rather than repeated rows.
+# MAGIC ## Expected result
+# MAGIC - One business snapshot per distinct `place_id` in the selected run.
+# MAGIC - All appearances are accounted for as counts rather than repeated rows.
 # MAGIC - Repeating the MERGE inserts zero rows.
-# MAGIC - The original 3,272-appearance responses remain recoverable from Bronze.
+# MAGIC - Original response payloads and lineage remain recoverable from Bronze.
 # MAGIC
 # MAGIC This notebook was structurally reviewed locally. Actual SQL execution and table
 # MAGIC counts must be verified in Databricks. No remote data or tables were changed here.

@@ -12,11 +12,9 @@
 # MAGIC The original JSON includes every requested business field. Business-level
 # MAGIC columns and deduplication are handled later in Silver.
 # MAGIC
-# MAGIC ## Current source
-# MAGIC - Run: `baseline_001`
-# MAGIC - Expected source files: 315
-# MAGIC - Mapping: `0.2`; field set: `full_context_v1`
-# MAGIC - Only the selected baseline's `observed/` directory is read.
+# MAGIC ## Selected source
+# MAGIC The `run_id` notebook parameter selects one immutable landing baseline. Its manifest
+# MAGIC supplies the expected query plan and version metadata; only that run is read.
 # MAGIC
 # MAGIC ## Execution
 # MAGIC Run cells from top to bottom. The DDL creates the schema and table only if
@@ -27,9 +25,8 @@
 # MAGIC Do not run concurrently with changes to the selected landing files.
 # MAGIC No Google API calls or S3 deletions are performed by this notebook.
 # MAGIC
-# MAGIC For a future run, update the source path, expected run ID, expected response
-# MAGIC count and version expectations as needed. Do not use CREATE OR REPLACE TABLE
-# MAGIC for routine ingestion: prior runs must remain in Bronze.
+# MAGIC Reprocessing a run reads its existing files and inserts only missing response rows.
+# MAGIC Do not use CREATE OR REPLACE TABLE for routine ingestion: prior runs remain in Bronze.
 # MAGIC
 # MAGIC CREATE TABLE IF NOT EXISTS does not migrate an incompatible existing schema.
 # MAGIC The existing table must have the current columns; review SHOW CREATE TABLE
@@ -51,26 +48,64 @@
 
 # COMMAND ----------
 
+# Register the selected run, its manifest metadata and its immutable source files.
+import json
+import sys
+from pathlib import Path
+
+working_directory = Path.cwd().resolve()
+repo_root = next((p for p in [working_directory, *working_directory.parents]
+                  if (p / 'config/places_baseline.json').is_file()
+                  and (p / 'src/ETL/landing/helpers').is_dir()), None)
+if repo_root is None:
+    raise RuntimeError('Run configuration not found in the current Git folder.')
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
+
+with (repo_root / 'config/places_baseline.json').open(encoding='utf-8') as file:
+    config_template = json.load(file)
+
+from src.ETL.landing.helpers.run_parameters import (
+    ensure_text_widget, load_run_metadata, validate_run_id
+)
+
+ensure_text_widget(dbutils, 'run_id', 'baseline_001')
+selected_run_id = validate_run_id(dbutils.widgets.get('run_id'))
+run_metadata = load_run_metadata(selected_run_id, config_template['landing_path'])
+run_parameters = [(
+    run_metadata['run_id'], run_metadata['expected_response_count'],
+    run_metadata['mapping_version'], run_metadata['field_set_version']
+)]
+spark.createDataFrame(
+    run_parameters,
+    ['run_id', 'expected_response_count', 'mapping_version', 'field_set_version']
+).createOrReplaceTempView('places_run_parameters')
+
+source_directory = str(Path(run_metadata['run_directory']) / 'observed')
+bronze_source = (spark.read.format('binaryFile')
+                 .option('recursiveFileLookup', 'true')
+                 .option('pathGlobFilter', '*.json')
+                 .load(source_directory)
+                 .selectExpr(
+                     'path AS source_file_path',
+                     'modificationTime AS source_modified_at',
+                     'length AS source_size_bytes',
+                     "decode(content, 'UTF-8') AS raw_json"
+                 ))
+bronze_source.createOrReplaceTempView('places_bronze_source')
+print(f"Selected run: {selected_run_id}")
+print(f"Verified response files: {run_metadata['saved_response_count']}/{run_metadata['expected_response_count']}")
+
+# COMMAND ----------
+
 # MAGIC %sql
-# MAGIC -- Read only the verified full-context baseline, excluding earlier trial files.
-# MAGIC CREATE OR REPLACE TEMP VIEW places_bronze_source AS
-# MAGIC SELECT
-# MAGIC     path AS source_file_path,
-# MAGIC     modificationTime AS source_modified_at,
-# MAGIC     length AS source_size_bytes,
-# MAGIC     decode(content, 'UTF-8') AS raw_json
-# MAGIC FROM read_files(
-# MAGIC     '/Volumes/places_ratings/landing/source_files/baselines/baseline_001/observed',
-# MAGIC     format => 'binaryFile',
-# MAGIC     recursiveFileLookup => true,
-# MAGIC     pathGlobFilter => '*.json'
-# MAGIC );
+# MAGIC SELECT * FROM places_run_parameters;
 
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Prepare baseline responses with execution metadata and original JSON.
+# MAGIC -- Prepare selected-run responses with execution metadata and original JSON.
 # MAGIC CREATE OR REPLACE TEMP VIEW places_bronze_prepared AS
 # MAGIC SELECT
 # MAGIC     source_file_path,
@@ -131,7 +166,7 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Reject an incomplete baseline, duplicate source identities or invalid metadata.
+# MAGIC -- Reject an incomplete run, duplicate source identities or invalid metadata.
 # MAGIC WITH source_checks AS (
 # MAGIC     SELECT
 # MAGIC         COUNT(*) AS source_rows,
@@ -140,10 +175,10 @@
 # MAGIC         COUNT(DISTINCT extraction_id) AS distinct_extractions,
 # MAGIC         COUNT_IF(
 # MAGIC             extraction_id IS NULL OR trim(extraction_id) = ''
-# MAGIC             OR run_id IS NULL OR run_id <> 'baseline_001'
+# MAGIC             OR run_id IS NULL OR run_id <> (SELECT run_id FROM places_run_parameters)
 # MAGIC             OR query_key IS NULL OR trim(query_key) = ''
-# MAGIC             OR mapping_version IS NULL OR mapping_version <> '0.2'
-# MAGIC             OR field_set_version IS NULL OR field_set_version <> 'full_context_v1'
+# MAGIC             OR mapping_version IS NULL OR mapping_version <> (SELECT mapping_version FROM places_run_parameters)
+# MAGIC             OR field_set_version IS NULL OR field_set_version <> (SELECT field_set_version FROM places_run_parameters)
 # MAGIC             OR study_area IS NULL OR trim(study_area) = ''
 # MAGIC             OR requested_category IS NULL OR trim(requested_category) = ''
 # MAGIC             OR extracted_at_utc IS NULL
@@ -154,8 +189,8 @@
 # MAGIC )
 # MAGIC SELECT
 # MAGIC     assert_true(
-# MAGIC         source_rows = 315,
-# MAGIC         'Unexpected source count: baseline_001 requires 315 response files.'
+# MAGIC         source_rows = (SELECT expected_response_count FROM places_run_parameters),
+# MAGIC         'Selected source count differs from its manifest query plan.'
 # MAGIC     ) AS response_count_check,
 # MAGIC     assert_true(
 # MAGIC         source_rows = distinct_paths
@@ -294,20 +329,21 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Confirm the selected baseline has no unexpected additional query rows.
+# MAGIC -- Confirm the selected run has no unexpected additional query rows.
 # MAGIC SELECT assert_true(
-# MAGIC     COUNT(*) = 315 AND COUNT(DISTINCT query_key) = 315,
-# MAGIC     'Bronze baseline_001 must contain exactly 315 distinct query responses.'
+# MAGIC     COUNT(*) = (SELECT expected_response_count FROM places_run_parameters)
+# MAGIC       AND COUNT(DISTINCT query_key) = (SELECT expected_response_count FROM places_run_parameters),
+# MAGIC     'Bronze run must contain every distinct response in its manifest plan.'
 # MAGIC ) AS baseline_completeness_check
 # MAGIC FROM places_ratings.bronze.api_responses
-# MAGIC WHERE run_id = 'baseline_001';
+# MAGIC WHERE run_id = (SELECT run_id FROM places_run_parameters);
 
 
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Expected result for this baseline
-# MAGIC - `baseline_001`, `0.2`, `full_context_v1`: 315 rows and 315 distinct queries/extractions.
+# MAGIC ## Expected result for the selected run
+# MAGIC - Response count and versions are derived from its immutable landing manifest.
 # MAGIC - Repeating the MERGE against the current loaded table: zero inserted rows.
 # MAGIC - Validation cells: NULL values indicate checks passed; errors require investigation.
 # MAGIC - API context fields remain preserved inside raw_json until Silver parses them.

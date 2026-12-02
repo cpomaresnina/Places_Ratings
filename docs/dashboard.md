@@ -13,7 +13,7 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 | Price & Review Depth | Categories with at least 10 reviews and rating/review metrics by ordinal price group |
 | Hours & Search Coverage | Detected search-category coverage diagnostics and regular opening-period detail |
 
-The overview and the added analytical pages use semantic reporting views. Every dashboard dataset is explicitly scoped to `baseline_001` until the pipeline supports a run selector. This prevents cross-run duplication and mixed denominators. Search-category metrics overlap because the same business can be detected by more than one search category; do not add those category counts together.
+The ETL supports selected runs, but this dashboard export remains scoped to `baseline_001`. Update its run selection before reporting a later baseline. Search-category metrics overlap because the same business can be detected by more than one search category; do not add those category counts together.
 
 ## Analytical interpretation
 

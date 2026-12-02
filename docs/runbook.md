@@ -43,13 +43,13 @@ If the Gold ETL stops at `immutable_fact_check`, run `src/migrations/001_reset_l
 ## Current baseline order
 
 1. **Setup, if necessary:** `src/DDL/landing/00_places_landing_setup.ipynb`. Review resource names before execution.
-2. **Collection, only if necessary:** `src/ETL/landing/01_places_landing_ingestion.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/helpers`. Run initially with `RUN_LIVE_EXTRACTION = False`.
-3. Inspect planned/completed/pending queries, invalid files and duplicate query responses. The committed configuration currently permits **315 calls per enabled execution**, not one. For a new pilot, set `max_calls_per_run` to 1 first.
-4. Enable live collection deliberately only when intending to issue API requests. Each successful response is saved under `baselines/<run_id>/observed/...` with a run manifest. Restore the source flag to False before committing.
-5. Run `src/ETL/bronze/02_places_bronze_load.py`. It invokes `src/DDL/bronze/03_places_bronze_ddl.py`; the current path, run ID, versions and assertions are explicitly scoped to `baseline_001` and 315 responses.
+2. **Collection, only if necessary:** `src/ETL/landing/01_places_landing_ingestion.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/helpers`. The `run_mode` widget defaults to `REFRESH_EXISTING`, which makes no calls and writes no files. Choose `NEW_BASELINE` only when intending to issue API requests, and provide a new `run_id`.
+3. Inspect planned/completed/pending queries, invalid files and duplicate query responses. The current configuration plans 315 requests and allows up to 315 per execution. For a one-call pilot, set `max_calls_per_run` to 1; resume an incomplete collection with the same `run_id` and frozen manifest.
+4. Each successful response is saved under `baselines/<run_id>/observed/...` with a run manifest. The `NEW_BASELINE` mode stops on an incomplete run so Bronze and Silver cannot load partial input.
+5. Run `src/ETL/bronze/02_places_bronze_load.py` with the selected `run_id`. It invokes `src/DDL/bronze/03_places_bronze_ddl.py`; the source path, response count and version checks come from that run's manifest.
 6. For optional exploratory review, run `src/ETL/silver/04_places_silver_eda.py`. Its `%run "./03_places_silver_prepare"` builds temporary views in the same session.
-7. Run `src/ETL/silver/05_places_silver_load.py`. It invokes `03_places_silver_prepare.py` in the same session and runs `src/DDL/silver/06_places_silver_ddl.py` before loading `places_ratings.silver.business_snapshots`.
-8. Run `src/ETL/gold/06_places_gold_load.py`. It reads persisted Silver, prepares source views, invokes `src/DDL/gold/07_places_gold_ddl.py`, loads dimensions/facts/bridge, then invokes semantic DDL and `src/semantic/places_semantic_views.py`.
+7. Run `src/ETL/silver/05_places_silver_load.py` with the same `run_id`. It invokes `03_places_silver_prepare.py` in the same session and runs `src/DDL/silver/06_places_silver_ddl.py` before loading only that run into `places_ratings.silver.business_snapshots`.
+8. Run `src/ETL/gold/06_places_gold_load.py` with the same `run_id` for its diagnostic queries. The Gold load reads all persisted Silver runs, invokes `src/DDL/gold/07_places_gold_ddl.py`, and inserts any new dimensions/facts/bridge rows before refreshing semantic views.
 9. Import `Dashboards/Places Ratings.lvdash.json`, select an available SQL warehouse and execute the dataset from `places_ratings.semantic.v_business_explorer`. Review pages/filters before publishing.
 
 The production orchestration path for an existing landing baseline is Bronze load → Silver load → Gold load. The ingestion notebook is conditional on needing a new collection; Silver preparation is invoked by the Silver load; EDA is optional and manual. Full-context Nearby responses are collected through the baseline notebook.
@@ -76,17 +76,14 @@ Assertions return NULL on success and throw an error on failure. Stop on an erro
 - A notebook is not a transaction across all its tables. After interruption, rerun from the beginning and require reconciliation.
 - Recreating a temporary view does not erase a Delta table. Do not use routine DROP or CREATE OR REPLACE TABLE to bypass immutable-content errors.
 
-## Before a second extraction
+## New baselines and transformation-only reruns
 
-History is supported by table grains, but the current loaders are not fully parameterized. Changing only the collection run ID is insufficient.
+The Bronze and Silver loaders accept a `run_id`, verify its landing manifest and process only that run. Gold reconciles all persisted Silver runs. Use these modes:
 
-1. Choose a new run ID and keep old landing data.
-2. Update the Bronze path, expected ID, response count and version checks for the new run.
-3. Update Silver's baseline filter and assertions. Retain previous persisted snapshots.
-4. Ensure UTC is consistent for timestamp serialization and hashing; review hash differences rather than rewriting prior data automatically.
-5. Check Gold category/nucleus lookup coverage and calendar bounds (2026–2031).
-6. The dashboard export is currently scoped to baseline_001. Before adding historical snapshots, add a run selector and remove the fixed dataset scope only after the ETL supports multiple runs.
-7. Compare like-for-like establishments and sampling definitions before calculating growth. Growth alone does not establish an NFC effect.
+- **`NEW_BASELINE`:** choose a unique run ID. Landing makes API calls and freezes the selection definition in its manifest. Then run Bronze and Silver with that same ID and run Gold across the persisted history. If collection stops early, resume with the same ID; downstream preflight checks reject incomplete input.
+- **`REFRESH_EXISTING`:** select an existing run ID and skip collection. Run Bronze and Silver against its saved landing files, then run Gold. These insert-only MERGEs normally add zero rows when data and rules match. They do not erase or silently repair changed rows; immutable-content errors require investigation.
+
+Before a new baseline, verify field-mask and selection changes deliberately, keep the old run folders, and confirm Gold's date dimension covers the collection timestamp (currently 2026-2031). The dashboard export remains scoped to `baseline_001`; update its run selection before using it to report a later baseline. Compare like-for-like establishments and sampling definitions before calculating growth; growth alone does not establish an NFC effect.
 
 ## Storage continuity
 

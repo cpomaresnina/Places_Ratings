@@ -6,7 +6,7 @@
 # MAGIC %md
 # MAGIC # Places — Silver preparation
 # MAGIC
-# MAGIC This notebook parses the 18 fields in baseline_001 and creates temporary structured
+# MAGIC This notebook parses the selected run and creates temporary structured
 # MAGIC views, including places_silver_observations. It retains source lineage and required
 # MAGIC technical validation. It makes no API calls and writes no persistent Silver tables.
 # MAGIC
@@ -20,12 +20,45 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## 1. Select the baseline
+# MAGIC ## 1. Select the run
+
+# COMMAND ----------
+
+import json
+import sys
+from pathlib import Path
+
+working_directory = Path.cwd().resolve()
+repo_root = next((p for p in [working_directory, *working_directory.parents]
+                  if (p / 'config/places_baseline.json').is_file()
+                  and (p / 'src/ETL/landing/helpers').is_dir()), None)
+if repo_root is None:
+    raise RuntimeError('Run configuration not found in the current Git folder.')
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
+
+with (repo_root / 'config/places_baseline.json').open(encoding='utf-8') as file:
+    config_template = json.load(file)
+
+from src.ETL.landing.helpers.run_parameters import initialize_run_parameters
+
+run_metadata = initialize_run_parameters(
+    spark, dbutils, config_template['landing_path'], default_run_id='baseline_001'
+)
+bronze_rows = spark.table('places_ratings.bronze.api_responses').where(
+    f"run_id = '{run_metadata['run_id']}'"
+).count()
+if bronze_rows != run_metadata['expected_response_count']:
+    raise ValueError(
+        f"Bronze run {run_metadata['run_id']} contains {bronze_rows} responses; "
+        f"the manifest expects {run_metadata['expected_response_count']}."
+    )
+print(f"Preparing run {run_metadata['run_id']} ({bronze_rows} responses).")
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Select the verified baseline and retain source metadata and original place arrays.
+# MAGIC -- Select the verified run and retain source metadata and original place arrays.
 # MAGIC CREATE OR REPLACE TEMP VIEW places_silver_source AS
 # MAGIC SELECT
 # MAGIC     run_id,
@@ -42,21 +75,22 @@
 # MAGIC     get_json_object(raw_json, '$.extraction.response_data') AS response_json,
 # MAGIC     get_json_object(raw_json, '$.extraction.response_data.places') AS places_json
 # MAGIC FROM places_ratings.bronze.api_responses
-# MAGIC WHERE run_id = 'baseline_001';
+# MAGIC WHERE run_id = (SELECT run_id FROM places_run_parameters);
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Verify the baseline scope and response identities before parsing businesses.
+# MAGIC -- Verify selected-run scope, completeness and response identities before parsing businesses.
 # MAGIC SELECT
-# MAGIC     assert_true(COUNT(*) = 315, 'baseline_001 must contain 315 responses.') AS source_count_check,
+# MAGIC     assert_true(COUNT(*) = (SELECT expected_response_count FROM places_run_parameters),
+# MAGIC         'Selected run must contain the full response count in its manifest.') AS source_count_check,
 # MAGIC     assert_true(COUNT(DISTINCT query_key) = COUNT(*), 'Duplicate or missing query keys.') AS query_key_check,
 # MAGIC     assert_true(COUNT_IF(
-# MAGIC         mapping_version IS NULL OR mapping_version <> '0.2'
-# MAGIC         OR field_set_version IS NULL OR field_set_version <> 'full_context_v1'
+# MAGIC         mapping_version IS NULL OR mapping_version <> (SELECT mapping_version FROM places_run_parameters)
+# MAGIC         OR field_set_version IS NULL OR field_set_version <> (SELECT field_set_version FROM places_run_parameters)
 # MAGIC         OR response_json IS NULL
 # MAGIC         OR get_json_object(response_json, '$.error') IS NOT NULL
-# MAGIC     ) = 0, 'Unexpected baseline definition or response body.') AS source_definition_check
+# MAGIC     ) = 0, 'Unexpected run definition or response body.') AS source_definition_check
 # MAGIC FROM places_silver_source;
 
 # COMMAND ----------

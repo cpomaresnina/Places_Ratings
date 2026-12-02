@@ -33,10 +33,25 @@
 # MAGIC   detected nucleus (great-circle distance). This is search attribution, not official boundaries.
 # MAGIC - Do not modify classification rules for an already loaded run without a deliberate Gold rebuild.
 # MAGIC
-# MAGIC Current expected baseline: 1,314 facts. Bridge size equals the number of distinct retrieval
-# MAGIC memberships in Silver; it can exceed the number of facts. Successful assert_true returns NULL.
+# MAGIC This notebook loads every run persisted in Silver. Use the optional `run_id` parameter
+# MAGIC to focus its end-of-notebook diagnostic queries; it does not limit the Gold load.
+# MAGIC Successful assert_true returns NULL.
 
 
+
+# COMMAND ----------
+
+import re
+
+if 'run_id' not in dbutils.widgets.getAll():
+    dbutils.widgets.text('run_id', 'baseline_001')
+analysis_run_id = dbutils.widgets.get('run_id').strip()
+if not re.fullmatch(r'[A-Za-z0-9_-]+', analysis_run_id):
+    raise ValueError('run_id must contain only letters, numbers, hyphens or underscores.')
+spark.createDataFrame([(analysis_run_id,)], ['run_id']).createOrReplaceTempView(
+    'places_gold_run_parameters'
+)
+print(f'Gold load scope: all Silver runs. Diagnostic run: {analysis_run_id}.')
 
 # COMMAND ----------
 # MAGIC %sql
@@ -902,7 +917,7 @@
 
 # MAGIC %md
 # MAGIC ## 6. Inspect the result
-# MAGIC Current baseline should report 1,314 facts and 3,272 source appearances accounted for.
+# MAGIC Reconciliation totals are reported by run; expected counts can differ between baselines.
 # MAGIC Main-category counts are mutually exclusive and can sum to the extraction total.
 # MAGIC They may differ from EDA retrieval-category counts; those remain available through the bridge.
 # MAGIC All businesses receive a detection-attributed study zone; unknown nuclei stop the load for review.
@@ -947,7 +962,7 @@
 # MAGIC   pct_of_run_businesses_with_reviews,
 # MAGIC   businesses_with_at_least_10_reviews, businesses_with_at_least_50_reviews
 # MAGIC FROM places_ratings.semantic.v_category_metrics
-# MAGIC WHERE run_id = 'baseline_001'
+# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
 # MAGIC ORDER BY pct_with_reviews DESC, businesses_with_reviews DESC;
 
 
@@ -959,7 +974,8 @@
 # MAGIC SELECT business_name, primary_category_name, rating, review_count,
 # MAGIC   price_level_name, zone_name, google_maps_uri
 # MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = 'baseline_001' AND rating IS NOT NULL AND review_count >= 30
+# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
+# MAGIC   AND rating IS NOT NULL AND review_count >= 30
 # MAGIC ORDER BY rating DESC, review_count DESC, place_id LIMIT 20;
 
 
@@ -970,7 +986,8 @@
 # MAGIC -- Find businesses detected in both cafe and restaurant searches using Gold only.
 # MAGIC SELECT place_id, business_name, primary_category_name, MAX(review_count) AS review_count
 # MAGIC FROM places_ratings.semantic.v_business_category_memberships
-# MAGIC WHERE run_id = 'baseline_001' AND detected_category_key IN ('cafes', 'restaurants')
+# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
+# MAGIC   AND detected_category_key IN ('cafes', 'restaurants')
 # MAGIC GROUP BY business_key, extraction_key, place_id, business_name, primary_category_name
 # MAGIC HAVING COUNT(DISTINCT detected_category_key) = 2
 # MAGIC ORDER BY review_count DESC NULLS LAST;
@@ -995,7 +1012,7 @@
 # MAGIC         WITHIN GROUP (ORDER BY review_count) AS median_review_count,
 # MAGIC     COUNT_IF(review_count >= 50) AS businesses_with_at_least_50_reviews
 # MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = 'baseline_001'
+# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
 # MAGIC GROUP BY zone_name, primary_category_name
 # MAGIC ORDER BY zone_name, pct_with_reviews DESC, businesses DESC;
 
@@ -1015,7 +1032,7 @@
 # MAGIC     round(mean_business_rating,2) AS mean_business_rating,
 # MAGIC     median_review_count
 # MAGIC FROM places_ratings.semantic.v_price_reputation
-# MAGIC WHERE run_id = 'baseline_001'
+# MAGIC WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
 # MAGIC ORDER BY
 # MAGIC     primary_category_name,
 # MAGIC     price_order ASC NULLS LAST,
@@ -1049,7 +1066,7 @@
 # MAGIC             ELSE 'Más de 1000'
 # MAGIC         END AS review_count_band
 # MAGIC     FROM places_ratings.semantic.v_business_explorer
-# MAGIC     WHERE run_id = 'baseline_001'
+# MAGIC     WHERE run_id = (SELECT run_id FROM places_gold_run_parameters)
 # MAGIC )
 # MAGIC SELECT
 # MAGIC     primary_category_name,
