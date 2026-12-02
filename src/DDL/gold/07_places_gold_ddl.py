@@ -8,6 +8,10 @@
 # MAGIC # Gold table definitions
 # MAGIC This DDL is standalone and creates managed Delta tables with explicit schemas.
 # MAGIC It does not depend on temporary source views from the Gold ETL notebook.
+# MAGIC Opening schedules are keyed by distinct `periods` content; their intervals live in
+# MAGIC `dim_opening_hours_period`. The fact keeps one `opening_hours_key` per business snapshot.
+# MAGIC `opening_hours_status` distinguishes NOT_REPORTED, PERIODS_NOT_REPORTED, NO_PERIODS,
+# MAGIC and HAS_PERIODS. `period_index` preserves the order received from the API.
 
 # COMMAND ----------
 
@@ -97,6 +101,37 @@
 # COMMAND ----------
 
 # MAGIC %sql
+# MAGIC -- Create one reusable row for each distinct opening schedule or reported-hours state.
+# MAGIC CREATE TABLE IF NOT EXISTS places_ratings.gold.dim_opening_hours (
+# MAGIC     opening_hours_key STRING,
+# MAGIC     opening_hours_status STRING,
+# MAGIC     period_count INT
+# MAGIC ) USING DELTA
+# MAGIC COMMENT 'Distinct regular opening schedules and their reporting state';
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Store each interval as a child row of its opening schedule.
+# MAGIC CREATE TABLE IF NOT EXISTS places_ratings.gold.dim_opening_hours_period (
+# MAGIC     opening_hours_key STRING,
+# MAGIC     period_index INT,
+# MAGIC     open_day_of_week INT,
+# MAGIC     open_hour INT,
+# MAGIC     open_minute INT,
+# MAGIC     open_date DATE,
+# MAGIC     open_truncated BOOLEAN,
+# MAGIC     close_day_of_week INT,
+# MAGIC     close_hour INT,
+# MAGIC     close_minute INT,
+# MAGIC     close_date DATE,
+# MAGIC     close_truncated BOOLEAN
+# MAGIC ) USING DELTA
+# MAGIC COMMENT 'Opening and closing intervals belonging to each regular schedule';
+
+# COMMAND ----------
+
+# MAGIC %sql
 # MAGIC -- Create fact_business_snapshot without replacing existing fact rows.
 # MAGIC CREATE TABLE IF NOT EXISTS places_ratings.gold.fact_business_snapshot (
 # MAGIC     business_key STRING,
@@ -105,32 +140,12 @@
 # MAGIC     primary_category_key STRING,
 # MAGIC     price_level_key STRING,
 # MAGIC     zone_key STRING,
+# MAGIC     opening_hours_key STRING,
 # MAGIC     rating DOUBLE,
 # MAGIC     review_count BIGINT,
 # MAGIC     business_status STRING,
 # MAGIC     website_uri STRING,
 # MAGIC     national_phone_number STRING,
-# MAGIC     regular_opening_hours STRUCT<
-# MAGIC         periods: ARRAY<STRUCT<
-# MAGIC             open: STRUCT<
-# MAGIC                 day: INT, hour: INT, minute: INT,
-# MAGIC                 date: STRUCT<year: INT, month: INT, day: INT>,
-# MAGIC                 truncated: BOOLEAN
-# MAGIC             >,
-# MAGIC             close: STRUCT<
-# MAGIC                 day: INT, hour: INT, minute: INT,
-# MAGIC                 date: STRUCT<year: INT, month: INT, day: INT>,
-# MAGIC                 truncated: BOOLEAN
-# MAGIC             >
-# MAGIC         >>,
-# MAGIC         weekdayDescriptions: ARRAY<STRING>,
-# MAGIC         secondaryHoursType: STRING,
-# MAGIC         specialDays: ARRAY<STRUCT<date: STRUCT<year: INT, month: INT, day: INT>>>,
-# MAGIC         nextOpenTime: STRING,
-# MAGIC         nextCloseTime: STRING,
-# MAGIC         openNow: BOOLEAN
-# MAGIC     >,
-# MAGIC     weekday_descriptions ARRAY<STRING>,
 # MAGIC     google_maps_uri STRING,
 # MAGIC     google_maps_links STRUCT<
 # MAGIC         directionsUri: STRING,
@@ -146,7 +161,6 @@
 # MAGIC     pure_service_area_business BOOLEAN,
 # MAGIC     has_website BOOLEAN,
 # MAGIC     has_phone BOOLEAN,
-# MAGIC     has_opening_hours BOOLEAN,
 # MAGIC     has_rating BOOLEAN,
 # MAGIC     has_review_count BOOLEAN,
 # MAGIC     has_price_level BOOLEAN,
