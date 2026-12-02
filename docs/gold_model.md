@@ -2,7 +2,7 @@
 
 ## Ejecución
 
-Importar `src/ETL/gold/07_places_gold.py` como notebook en Databricks y ejecutar de arriba abajo.
+Importar `src/ETL/gold/06_places_gold_load.py` como notebook en Databricks y ejecutar de arriba abajo.
 La única fuente es `places_ratings.silver.business_snapshots`, ya persistida. No se llama a Google
 ni se relee S3. Las tablas nuevas son Delta administradas en `places_ratings.gold`.
 
@@ -15,6 +15,8 @@ flowchart TB
     E[dim_extraction] --> F
     P[dim_price_level] --> F
     Z[dim_zone] --> F
+    H[dim_opening_hours] --> F
+    H --> HP[dim_opening_hours_period]
     C[dim_category] -->|primary_category_key| F
     C -->|category_key| R[bridge_business_category]
     F -.->|business_key + extraction_key| R
@@ -32,7 +34,9 @@ deba hacer cumplir.
 | `dim_date` | Un día UTC: date_key YYYYMMDD, fecha, año, trimestre, mes, día del mes, día ISO de semana, fin de semana |
 | `dim_price_level` | Un rango: price_level_key, source_price_level, price_level_name, price_order |
 | `dim_zone` | Una zona: zone_key, zone_name, city_name |
-| `fact_business_snapshot` | Un negocio/extracción: seis claves dimensionales, puntuación, valoraciones, estado, contactos, horarios, enlaces, indicadores de información reportada y trazabilidad |
+| `dim_opening_hours` | Un horario distinto o estado de disponibilidad: clave, estado de reporte y cantidad de periodos |
+| `dim_opening_hours_period` | Un periodo de apertura/cierre dentro de un horario: día, hora, minuto, fechas y marcas de truncamiento en columnas escalares |
+| `fact_business_snapshot` | Un negocio/extracción: siete claves dimensionales, métricas, estado, campos escalares de contacto/enlace y trazabilidad; sin arrays ni structs |
 | `bridge_business_category` | Un negocio/extracción/categoría detectada: business_key, extraction_key, category_key |
 
 SHA-256 genera las claves internas de negocio y extracción. Categorías, zonas y precios usan
@@ -62,7 +66,7 @@ de inserción (SCD0), conforme a la decisión de mantener inmutables las fechas 
 ## Historia e idempotencia
 
 `dim_business` aplica SCD1: nombre, dirección y coordenadas muestran la descripción más reciente.
-La tabla de hechos conserva puntuación, conteo, estado, precio, web, teléfono y horarios de cada captura.
+La tabla de hechos conserva puntuación, conteo, estado, precio, web, teléfono y una clave al horario de cada captura. Los horarios distintos se reutilizan en `dim_opening_hours`; sus periodos se guardan como filas escalares en `dim_opening_hours_period`. Los estados `NOT_REPORTED`, `PERIODS_NOT_REPORTED`, `NO_PERIODS` y `HAS_PERIODS` distinguen ausencia del objeto, ausencia de periodos y horarios con/sin intervalos. No se usan `weekdayDescriptions` ni `openNow`.
 Una extracción futura crea nuevas filas de hechos. Repetir la misma carga no agrega filas.
 El hash de contenido bloquea cambios silenciosos sobre hechos ya cargados.
 Cambiar las reglas de clasificación exige revisar y reconstruir Gold de forma deliberada;
@@ -73,6 +77,7 @@ Silver y la versión de clasificación no cambiaron. No sustituye otras métrica
 ## Vistas para análisis
 
 - `semantic.v_business_explorer`: una fila por negocio/extracción, con dimensiones y métricas.
+- `semantic.v_business_opening_hours_period`: una fila por periodo de apertura/cierre, para consultas que necesitan los horarios sin multiplicar filas del explorador.
 - `semantic.v_business_category_memberships`: una fila por categoría detectada; puede repetir negocios.
 - `semantic.v_category_metrics`: presencia de al menos una valoración reportada, ceros explícitos y datos ausentes;
   medianas, medias y cobertura por categoría principal y extracción. También incluye cantidades

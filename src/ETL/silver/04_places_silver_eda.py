@@ -30,13 +30,13 @@
 # MAGIC %md
 # MAGIC ## 0. Reuse Silver preparation
 # MAGIC Temporary views from another notebook are not guaranteed to exist in this session.
-# MAGIC The next standalone %run cell executes ./04_places_silver inline to create
+# MAGIC The next standalone %run cell executes ./03_places_silver_prepare inline to create
 # MAGIC the same structured views here. It does not extract data or write tables.
 # MAGIC The relative path below must match the preparation notebook's location.
 
 # COMMAND ----------
 
-# MAGIC %run "./04_places_silver"
+# MAGIC %run "./03_places_silver_prepare"
 
 # COMMAND ----------
 
@@ -616,7 +616,7 @@
 # MAGIC 7. Apply no geographic exclusion; coordinates and search nuclei remain
 # MAGIC    available as context.
 # MAGIC
-# MAGIC These rules are implemented in `06_places_silver_load.py`; the current workspace
+# MAGIC These rules are implemented in `05_places_silver_load.py`; the current workspace
 # MAGIC still needs to execute and validate that load.
 # MAGIC
 # MAGIC ### Business interpretation and limitations

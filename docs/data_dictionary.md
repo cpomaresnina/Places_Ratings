@@ -9,6 +9,8 @@
 | Temporary `places_silver_observations` | One business appearance at an array position | `observation_id`, derived from run, query and position |
 | `silver.business_snapshots` | One consolidated establishment in a run | `(run_id, place_id)` |
 | `gold.fact_business_snapshot` | One establishment snapshot | `(extraction_key, business_key)` |
+| `gold.dim_opening_hours` | One distinct regular-hours schedule or reporting state | `opening_hours_key` |
+| `gold.dim_opening_hours_period` | One opening/closing interval within a schedule | `(opening_hours_key, period_index)` |
 | `gold.bridge_business_category` | One detected category membership in a snapshot | `(extraction_key, business_key, category_key)` |
 
 Appearances are not independent establishments. A repeated detection is retained for lineage but does not add another consolidated business row.
@@ -23,12 +25,15 @@ Appearances are not independent establishments. A repeated detection is retained
 | `rating` | Reported business star rating; preserve NULL when absent |
 | `review_count` | Reported total valuation count; integer, with explicit zero distinct from NULL |
 | `primary_type` | Source primary business type; initial Gold classification input |
-| `source_types` | All types reported for the selected business observation |
+| `source_types` | All types reported for the selected business observation; retained in Silver and omitted from Gold |
 | `requested_categories` | Categories of searches that returned the establishment; not verified activity labels |
 | `primary_category_key` | One assigned analytical category for that snapshot |
 | `zone_key` | Study-area attribution from nearest detected search nucleus |
 | `price_level_key` | Ordinal price member; not an amount, revenue or willingness-to-pay measure |
-| `has_website`, `has_phone`, `has_opening_hours` | Whether the selected response reports that information; not proof of actual absence when false |
+| `opening_hours_key` | Gold fact reference to a deduplicated schedule and its scalar period rows |
+| `opening_hours_status` | Semantic label: `NOT_REPORTED`, `PERIODS_NOT_REPORTED`, `NO_PERIODS` or `HAS_PERIODS` |
+| `has_website`, `has_phone` | Gold indicators that the selected response reports the respective information |
+| `has_opening_hours` | Semantic compatibility flag derived from `opening_hours_status`; true if an hours object was reported |
 | `date_key` | UTC date of the selected observation, YYYYMMDD |
 | `source_observation_count` | Number of appearances represented by this consolidated snapshot |
 | `selected_observation_id` | Lineage back to the selected whole observation |
@@ -62,7 +67,7 @@ The mean of business ratings is not a reconstruction of the average individual r
 
 ## Dashboard helper fields
 
-`with_reviews_flag` is 1 for `review_count > 0`, otherwise 0. Its AVG is the within-selection share of establishments with reported reviews. Missing counts remain in the denominator; the flag is not an imputed source review count. Phone, website and hours flags work analogously for reported availability.
+`with_reviews_flag` is 1 for `review_count > 0`, otherwise 0. Its AVG is the within-selection share of establishments with reported reviews. Missing counts remain in the denominator; the flag is not an imputed source review count. Phone and website flags indicate reported availability. The semantic `has_opening_hours` compatibility flag is derived from the opening-hours reporting status.
 
 `review_count_band` contains 0, 1–10, 11–50, 51–200, 201–1,000, over 1,000 and Not reported as separate groups. This avoids an awkward slider dominated by outliers without excluding those establishments.
 

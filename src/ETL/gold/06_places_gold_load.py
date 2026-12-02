@@ -12,8 +12,9 @@
 # MAGIC The invoked DDL notebook creates managed Delta tables in `places_ratings.gold`.
 # MAGIC It reads every run currently persisted in consolidated Silver; it does not create a new extraction.
 # MAGIC
-# MAGIC The fact grain is **one business per extraction**. Six dimensions describe business,
-# MAGIC category, extraction, UTC observation date, price level and assigned zone.
+# MAGIC The fact grain is **one business per extraction**. Dimensions describe business, category,
+# MAGIC extraction, UTC observation date, price level, assigned zone and opening-hours schedule.
+# MAGIC Opening periods are scalar detail rows under the schedule dimension; the fact stays one row.
 # MAGIC A bridge retains retrieval-category memberships separately from the analytical category.
 # MAGIC All persistent semantic views read Gold only.
 # MAGIC
@@ -215,8 +216,94 @@
 
 # COMMAND ----------
 
+# MAGIC %sql
+# MAGIC -- Assign a stable key to each distinct regular-hours schedule using periods only.
+# MAGIC CREATE OR REPLACE TEMP VIEW gold_opening_hours_business AS
+# MAGIC WITH schedule_state AS (
+# MAGIC   SELECT run_id, place_id, business_key, extraction_key,
+# MAGIC     regular_opening_hours.periods AS periods,
+# MAGIC     CASE
+# MAGIC       WHEN regular_opening_hours IS NULL THEN 'NOT_REPORTED'
+# MAGIC       WHEN regular_opening_hours.periods IS NULL THEN 'PERIODS_NOT_REPORTED'
+# MAGIC       WHEN size(regular_opening_hours.periods) = 0 THEN 'NO_PERIODS'
+# MAGIC       ELSE 'HAS_PERIODS'
+# MAGIC     END AS opening_hours_status,
+# MAGIC     COALESCE(size(regular_opening_hours.periods), 0) AS period_count
+# MAGIC   FROM gold_classified
+# MAGIC ), normalized_periods AS (
+# MAGIC   SELECT *,
+# MAGIC     transform(periods, period -> named_struct(
+# MAGIC       'open_day_of_week', period.open.day,
+# MAGIC       'open_hour', period.open.hour,
+# MAGIC       'open_minute', period.open.minute,
+# MAGIC       'open_date_year', period.open.date.year,
+# MAGIC       'open_date_month', period.open.date.month,
+# MAGIC       'open_date_day', period.open.date.day,
+# MAGIC       'open_truncated', period.open.truncated,
+# MAGIC       'close_day_of_week', period.close.day,
+# MAGIC       'close_hour', period.close.hour,
+# MAGIC       'close_minute', period.close.minute,
+# MAGIC       'close_date_year', period.close.date.year,
+# MAGIC       'close_date_month', period.close.date.month,
+# MAGIC       'close_date_day', period.close.date.day,
+# MAGIC       'close_truncated', period.close.truncated
+# MAGIC     )) AS normalized_periods
+# MAGIC   FROM schedule_state
+# MAGIC ), canonical_schedule AS (
+# MAGIC   SELECT *, sort_array(normalized_periods) AS canonical_periods
+# MAGIC   FROM normalized_periods
+# MAGIC ), keyed_schedule AS (
+# MAGIC   SELECT *,
+# MAGIC     CASE
+# MAGIC       WHEN opening_hours_status = 'HAS_PERIODS' THEN sha2(to_json(named_struct(
+# MAGIC         'opening_hours_status', opening_hours_status,
+# MAGIC         'periods', canonical_periods
+# MAGIC       )), 256)
+# MAGIC       ELSE concat('opening_hours:', opening_hours_status)
+# MAGIC     END AS opening_hours_key
+# MAGIC   FROM canonical_schedule
+# MAGIC )
+# MAGIC SELECT * FROM keyed_schedule;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Prepare one dimension row per distinct schedule or reported-hours state.
+# MAGIC CREATE OR REPLACE TEMP VIEW gold_opening_hours_source AS
+# MAGIC SELECT DISTINCT opening_hours_key, opening_hours_status, period_count
+# MAGIC FROM gold_opening_hours_business;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Expand periods into scalar columns, one row per schedule interval.
+# MAGIC CREATE OR REPLACE TEMP VIEW gold_opening_hours_period_source AS
+# MAGIC SELECT DISTINCT
+# MAGIC   schedule.opening_hours_key,
+# MAGIC   period_index,
+# MAGIC   period.open_day_of_week,
+# MAGIC   period.open_hour,
+# MAGIC   period.open_minute,
+# MAGIC   make_date(period.open_date_year, period.open_date_month, period.open_date_day) AS open_date,
+# MAGIC   period.open_truncated,
+# MAGIC   period.close_day_of_week,
+# MAGIC   period.close_hour,
+# MAGIC   period.close_minute,
+# MAGIC   make_date(period.close_date_year, period.close_date_month, period.close_date_day) AS close_date,
+# MAGIC   period.close_truncated
+# MAGIC FROM (
+# MAGIC   SELECT DISTINCT opening_hours_key, canonical_periods AS periods
+# MAGIC   FROM gold_opening_hours_business
+# MAGIC   WHERE opening_hours_status = 'HAS_PERIODS'
+# MAGIC ) AS schedule
+# MAGIC LATERAL VIEW posexplode(schedule.periods) expanded AS period_index, period;
+
+
+
+# COMMAND ----------
+
 # MAGIC %md
-# MAGIC ## 2. Prepare the six dimensions
+# MAGIC ## 2. Prepare the dimensions
 # MAGIC Dimensions are loaded before facts. `dim_business` keeps the latest whole description across
 # MAGIC available runs. Ties are resolved deterministically. An older source cannot overwrite a newer
 # MAGIC business description. Extraction bounds describe businesses available in Silver, not API job logs.
@@ -275,24 +362,24 @@
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC -- Prepare snapshot measures, descriptive context and source lineage without multiplying rows.
+# MAGIC -- Prepare scalar snapshot measures, keys and source lineage without multiplying rows.
 # MAGIC CREATE OR REPLACE TEMP VIEW gold_fact_base AS
-# MAGIC SELECT business_key, extraction_key, date_key, primary_category_key, price_level_key, zone_key,
-# MAGIC   rating, review_count, business_status, website_uri, national_phone_number,
-# MAGIC   regular_opening_hours, weekday_descriptions, google_maps_uri, google_maps_links,
-# MAGIC   write_review_uri, reviews_uri, source_attributions, containing_places, pure_service_area_business,
-# MAGIC   COALESCE(length(trim(website_uri)) > 0, false) AS has_website,
-# MAGIC   COALESCE(length(trim(national_phone_number)) > 0, false) AS has_phone,
-# MAGIC   regular_opening_hours IS NOT NULL AS has_opening_hours,
-# MAGIC   rating IS NOT NULL AS has_rating, review_count IS NOT NULL AS has_review_count,
-# MAGIC   price_level IS NOT NULL AND price_level <> 'PRICE_LEVEL_UNSPECIFIED' AS has_price_level,
-# MAGIC   COALESCE(length(trim(write_review_uri)) > 0, false) AS has_write_review_link,
-# MAGIC   source_types, source_observation_count,
-# MAGIC   first_observed_at_utc, last_observed_at_utc,
-# MAGIC   selected_observation_id, selected_extracted_at_utc, selected_source_file_path,
-# MAGIC   snapshot_content_hash AS silver_snapshot_hash,
-# MAGIC   classification_rule_version, zone_rule_version
-# MAGIC FROM gold_classified;
+# MAGIC SELECT c.business_key, c.extraction_key, c.date_key, c.primary_category_key,
+# MAGIC   c.price_level_key, c.zone_key, hours.opening_hours_key,
+# MAGIC   c.rating, c.review_count, c.business_status, c.website_uri, c.national_phone_number,
+# MAGIC   c.google_maps_uri, c.write_review_uri, c.reviews_uri, c.pure_service_area_business,
+# MAGIC   COALESCE(length(trim(c.website_uri)) > 0, false) AS has_website,
+# MAGIC   COALESCE(length(trim(c.national_phone_number)) > 0, false) AS has_phone,
+# MAGIC   c.rating IS NOT NULL AS has_rating, c.review_count IS NOT NULL AS has_review_count,
+# MAGIC   c.price_level IS NOT NULL AND c.price_level <> 'PRICE_LEVEL_UNSPECIFIED' AS has_price_level,
+# MAGIC   COALESCE(length(trim(c.write_review_uri)) > 0, false) AS has_write_review_link,
+# MAGIC   c.source_observation_count, c.first_observed_at_utc, c.last_observed_at_utc,
+# MAGIC   c.selected_observation_id, c.selected_extracted_at_utc, c.selected_source_file_path,
+# MAGIC   c.snapshot_content_hash AS silver_snapshot_hash,
+# MAGIC   c.classification_rule_version, c.zone_rule_version
+# MAGIC FROM gold_classified AS c
+# MAGIC JOIN gold_opening_hours_business AS hours
+# MAGIC   ON c.run_id = hours.run_id AND c.place_id = hours.place_id;
 
 
 
@@ -468,10 +555,101 @@
 
 # COMMAND ----------
 
+# MAGIC %sql
+# MAGIC -- Validate schedule identities and their period counts before loading dimensions.
+# MAGIC SELECT
+# MAGIC   assert_true(COUNT(*) = COUNT(DISTINCT opening_hours_key),
+# MAGIC     'Duplicate opening_hours_key in prepared dimension.') AS schedule_key_check,
+# MAGIC   assert_true(COUNT_IF(opening_hours_key IS NULL OR opening_hours_status IS NULL
+# MAGIC     OR opening_hours_status NOT IN (
+# MAGIC     'NOT_REPORTED', 'PERIODS_NOT_REPORTED', 'NO_PERIODS', 'HAS_PERIODS')) = 0,
+# MAGIC     'Invalid opening-hours status or key.') AS schedule_status_check,
+# MAGIC   assert_true(COUNT_IF(period_count IS NULL
+# MAGIC     OR (opening_hours_status = 'HAS_PERIODS' AND period_count = 0)
+# MAGIC     OR (opening_hours_status <> 'HAS_PERIODS' AND period_count <> 0)) = 0,
+# MAGIC     'Opening-hours status and period count disagree.') AS schedule_count_check
+# MAGIC FROM gold_opening_hours_source;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Reject duplicate existing schedule keys before loading dim_opening_hours.
+# MAGIC SELECT assert_true(COUNT(*) = COUNT(DISTINCT opening_hours_key),
+# MAGIC   'Duplicate key in dim_opening_hours.') AS uniqueness_check
+# MAGIC FROM places_ratings.gold.dim_opening_hours;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- A deterministic schedule key must always describe the same status and period count.
+# MAGIC SELECT assert_true(COUNT(*) = 0,
+# MAGIC   'An existing opening schedule key has changed definition.') AS immutable_schedule_check
+# MAGIC FROM gold_opening_hours_source AS source
+# MAGIC JOIN places_ratings.gold.dim_opening_hours AS target
+# MAGIC   ON target.opening_hours_key = source.opening_hours_key
+# MAGIC WHERE NOT ((target.opening_hours_status <=> source.opening_hours_status)
+# MAGIC   AND (target.period_count <=> source.period_count));
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Insert each distinct opening schedule without rewriting prior schedule keys.
+# MAGIC MERGE INTO places_ratings.gold.dim_opening_hours AS target
+# MAGIC USING gold_opening_hours_source AS source
+# MAGIC   ON target.opening_hours_key = source.opening_hours_key
+# MAGIC WHEN NOT MATCHED THEN INSERT *;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Reject duplicate period positions within a schedule.
+# MAGIC SELECT assert_true(COUNT(*) = COUNT(DISTINCT struct(opening_hours_key, period_index)),
+# MAGIC   'Duplicate opening period identity in source.') AS period_identity_check
+# MAGIC FROM gold_opening_hours_period_source;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Reject duplicate existing period positions before loading schedule details.
+# MAGIC SELECT assert_true(COUNT(*) = COUNT(DISTINCT struct(opening_hours_key, period_index)),
+# MAGIC   'Duplicate opening period identity in dim_opening_hours_period.') AS uniqueness_check
+# MAGIC FROM places_ratings.gold.dim_opening_hours_period;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Existing periods for a deterministic schedule key must match its source definition.
+# MAGIC SELECT assert_true(COUNT(*) = 0,
+# MAGIC   'An existing opening schedule has changed period details.') AS immutable_period_check
+# MAGIC FROM (
+# MAGIC   SELECT target.*
+# MAGIC   FROM places_ratings.gold.dim_opening_hours_period AS target
+# MAGIC   JOIN gold_opening_hours_source AS schedule
+# MAGIC     ON target.opening_hours_key = schedule.opening_hours_key
+# MAGIC   EXCEPT
+# MAGIC   SELECT source.*
+# MAGIC   FROM gold_opening_hours_period_source AS source
+# MAGIC ) AS unexpected_periods;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Insert missing opening-period detail rows without duplicating existing intervals.
+# MAGIC MERGE INTO places_ratings.gold.dim_opening_hours_period AS target
+# MAGIC USING gold_opening_hours_period_source AS source
+# MAGIC   ON target.opening_hours_key = source.opening_hours_key
+# MAGIC  AND target.period_index = source.period_index
+# MAGIC WHEN NOT MATCHED THEN INSERT *;
+
+
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC ## 3. Prepare facts and retrieval-category memberships
 # MAGIC Keep one fact per business/extraction. Price, status, contact information and availability
-# MAGIC describe that capture. Availability flags mean **reported by the source**, not verified absence.
+# MAGIC describe that capture. `opening_hours_key` points to the periods-only schedule dimension.
+# MAGIC Availability flags mean **reported by the source**, not verified absence.
 # MAGIC Historical rating and review count are not additive across extractions; ratings are not additive
 # MAGIC across businesses either. Medians and distributions are computed in views, not stored as facts.
 # MAGIC
@@ -638,7 +816,28 @@
 # MAGIC SELECT 'dim_zone' AS dimension_name, COUNT(*) AS missing_references
 # MAGIC FROM places_ratings.gold.fact_business_snapshot AS f
 # MAGIC LEFT ANTI JOIN places_ratings.gold.dim_zone AS d ON f.zone_key = d.zone_key
+# MAGIC UNION ALL
+# MAGIC SELECT 'dim_opening_hours' AS dimension_name, COUNT(*) AS missing_references
+# MAGIC FROM places_ratings.gold.fact_business_snapshot AS f
+# MAGIC LEFT ANTI JOIN places_ratings.gold.dim_opening_hours AS d
+# MAGIC   ON f.opening_hours_key = d.opening_hours_key
 # MAGIC ) AS checks;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Reconcile current schedule-period definitions and require every period row to have a schedule.
+# MAGIC SELECT
+# MAGIC   assert_true((SELECT COUNT(*) FROM (
+# MAGIC     SELECT * FROM gold_opening_hours_period_source
+# MAGIC     EXCEPT
+# MAGIC     SELECT p.* FROM places_ratings.gold.dim_opening_hours_period AS p
+# MAGIC     JOIN gold_opening_hours_source AS h ON p.opening_hours_key = h.opening_hours_key
+# MAGIC   ) AS missing) = 0, 'Opening period missing from Gold.') AS period_reconciliation_check,
+# MAGIC   assert_true((SELECT COUNT(*) FROM places_ratings.gold.dim_opening_hours_period AS p
+# MAGIC     LEFT ANTI JOIN places_ratings.gold.dim_opening_hours AS h
+# MAGIC       ON p.opening_hours_key = h.opening_hours_key) = 0,
+# MAGIC     'Opening period references an unknown schedule.') AS period_schedule_check;
 
 
 
@@ -665,7 +864,7 @@
 # MAGIC %run "../../DDL/semantic/08_places_semantic_ddl"
 
 # COMMAND ----------
-# MAGIC %run "../../views/08_places_semantic_views"
+# MAGIC %run "../../semantic/places_semantic_views"
 
 # COMMAND ----------
 
@@ -673,6 +872,8 @@
 # MAGIC ### Semantic view behavior
 # MAGIC `v_business_explorer` has one row per fact and supports rankings, filters and scatter plots.
 # MAGIC It uses the latest business description (SCD1), with historical capture metrics/context.
+# MAGIC Opening-hours status is scalar in the explorer; `v_business_opening_hours_period` exposes
+# MAGIC one row per schedule interval for queries that need opening and closing times.
 # MAGIC `v_business_category_memberships` expands retrieval categories and can repeat businesses.
 # MAGIC Summary views always group by extraction; no implicit mixing of different snapshots.
 # MAGIC Missing review counts are excluded from review medians, not replaced with zero.

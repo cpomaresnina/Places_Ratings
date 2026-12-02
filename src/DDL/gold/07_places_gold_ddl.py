@@ -11,7 +11,7 @@
 # MAGIC Opening schedules are keyed by distinct `periods` content; their intervals live in
 # MAGIC `dim_opening_hours_period`. The fact keeps one `opening_hours_key` per business snapshot.
 # MAGIC `opening_hours_status` distinguishes NOT_REPORTED, PERIODS_NOT_REPORTED, NO_PERIODS,
-# MAGIC and HAS_PERIODS. `period_index` preserves the order received from the API.
+# MAGIC and HAS_PERIODS. `period_index` uses a deterministic order over normalized period fields.
 
 # COMMAND ----------
 

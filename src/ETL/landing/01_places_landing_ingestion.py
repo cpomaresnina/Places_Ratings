@@ -4,7 +4,7 @@
 # environment_version = "6"
 # ///
 # MAGIC %md
-# MAGIC # Full-context baseline
+# MAGIC # Landing ingestion — full-context baseline
 # MAGIC Collect all agreed discovery and context fields in each Nearby Search response.
 # MAGIC Five commercial nuclei × seven categories × nine points = 315 planned requests.
 # MAGIC Output: landing/source_files/baselines/baseline_001/observed/...
@@ -26,15 +26,15 @@ from pathlib import Path
 working_directory = Path.cwd().resolve()
 REPO_ROOT = next((p for p in [working_directory, *working_directory.parents]
                   if (p / 'config/places_baseline.json').is_file()
-                  and (p / 'src/ETL/landing/ingestion').is_dir()), None)
+                  and (p / 'src/ETL/landing/helpers').is_dir()), None)
 if REPO_ROOT is None:
     raise RuntimeError('Baseline configuration not found in the current Git folder.')
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-from src.ETL.landing.ingestion import search_plan, storage, baseline
+from src.ETL.landing.helpers import search_plan, storage, baseline_collector
 importlib.reload(search_plan)
 importlib.reload(storage)
-importlib.reload(baseline)
+importlib.reload(baseline_collector)
 
 # COMMAND ----------
 
@@ -48,7 +48,7 @@ RUN_LIVE_EXTRACTION = False
 
 # Audit saved progress and field availability without calling Google.
 def show_baseline_plan():
-    status = baseline.inspect_run(config)
+    status = baseline_collector.inspect_run(config)
     print(f"Run ID: {status['run_id']}")
     print(f"Fields requested: {len(config['field_mask'])}")
     print(f"Planned queries: {status['planned_queries']}")
@@ -76,7 +76,7 @@ try:
     if status['errors'] or status['duplicate_response_files']:
         raise RuntimeError('Review the baseline inventory before continuing.')
     if RUN_LIVE_EXTRACTION:
-        baseline.execute_baseline(
+        baseline_collector.execute_baseline(
             config,
             api_key_provider=lambda: dbutils.secrets.get(
                 scope=config['secret_scope'], key=config['secret_key']

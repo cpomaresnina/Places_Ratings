@@ -16,7 +16,7 @@ The business motivation is to investigate segments for a possible NFC review-cap
 | Distinct establishments / consolidated snapshots | 1,314 |
 | Establishments with a reported review count greater than zero | 1,011 |
 | Establishments with an unreported review count | 303 |
-| Gold dimensions / fact tables / bridges | 6 / 1 / 1 |
+| Gold dimensions / fact tables / bridges | 8 / 1 / 1 |
 | Dashboard pages | 3 |
 
 Figures above come from executed outputs reviewed during project development. The repository includes code and dashboard configuration, not the underlying response files. The dashboard was published in the author's Databricks workspace; access to that workspace is required to view it there.
@@ -73,21 +73,24 @@ S3 is used for landing. Bronze, Silver and Gold are managed Delta tables in Data
 | [Portfolio case study](portfolio/places_ratings_case_study.md) | Project presentation for GitHub |
 | `config/places_baseline.json` | Current baseline definition |
 | `src/DDL/` | Databricks notebooks for catalog schemas and persistent table definitions, organized by layer |
-| `src/ETL/landing/` | API collection notebooks and reusable ingestion modules |
-| `src/ETL/bronze/03_places_bronze_clean.py` | Persist original responses in Bronze; invokes its DDL notebook |
-| `src/ETL/silver/` | Parse responses, run EDA and load consolidated business snapshots |
-| `src/ETL/gold/07_places_gold.py` | Build and load Gold; invokes Gold DDL and refreshes the semantic layer |
-| `src/views/` | Consumer-facing semantic view definitions over Gold |
+| `src/DDL/landing/00_places_landing_setup.ipynb` | One-time storage setup when landing resources are not configured |
+| `src/ETL/landing/01_places_landing_ingestion.py` | Optional baseline collection; uses Python helpers from `landing/helpers/` |
+| `src/ETL/bronze/02_places_bronze_load.py` | Load original responses into Bronze; invokes its DDL notebook |
+| `src/ETL/silver/03_places_silver_prepare.py` | Prepare temporary Silver observation views; invoked by the Silver load notebook |
+| `src/ETL/silver/04_places_silver_eda.py` | Optional exploratory analysis; not part of scheduled orchestration |
+| `src/ETL/silver/05_places_silver_load.py` | Consolidate and load Silver business snapshots |
+| `src/ETL/gold/06_places_gold_load.py` | Build and load Gold; invokes Gold DDL and refreshes semantic views |
+| `src/semantic/places_semantic_views.py` | Semantic view definitions invoked from the Gold notebook |
 | `jobs/` | Reserved for Databricks job YAML definitions |
 | [Dashboard export](Dashboards/Places%20Ratings.lvdash.json) | Importable three-page dashboard definition |
 
-The landing exploration notebooks, `02_places_api_ingestion.py` and `02b_place_details_enrichment.py` document earlier iterations. They are not additional mandatory extraction steps for the current full-context baseline. Do not run every notebook indiscriminately.
+Earlier trial collectors and their configurations have been removed from the active tree. The numbered ETL files identify pipeline stages; helper modules and optional EDA are not scheduled as independent production tasks.
 
 ## Run it
 
 This is a Databricks project, not a standalone Python application. See the [execution guide](docs/runbook.md) for storage access, secret configuration and the exact order.
 
-For an existing verified landing baseline, run Bronze, then `06_places_silver_load` (which executes Silver preparation), then Gold. Import the dashboard export afterwards. Existing verified tables can be explored without making new API requests.
+For an existing verified landing baseline, orchestrate `02_places_bronze_load.py`, `05_places_silver_load.py`, then `06_places_gold_load.py`. The Silver load invokes `03_places_silver_prepare.py` in the same notebook session. `01_places_landing_ingestion.py` is only needed when collecting a new baseline, and `04_places_silver_eda.py` is for manual exploration. `00_places_landing_setup.ipynb` is a one-time prerequisite when storage is not configured. Import the dashboard export afterwards. Existing verified tables can be explored without making new API requests.
 
 ## Limitations and next steps
 

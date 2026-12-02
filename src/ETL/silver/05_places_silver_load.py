@@ -41,7 +41,7 @@
 
 # COMMAND ----------
 
-# MAGIC %run "./04_places_silver"
+# MAGIC %run "./03_places_silver_prepare"
 
 
 

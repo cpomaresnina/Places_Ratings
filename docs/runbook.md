@@ -10,7 +10,7 @@ Required objects:
 - Landing schema and external Volume `places_ratings.landing.source_files`.
 - Accessible configured landing path, currently `/Volumes/places_ratings/landing/source_files`.
 - For new collection only: a Google Cloud project with Places API enabled, its billing configuration, and an API key stored in the configured Databricks secret scope/key. Secret names in configuration are references, not credential values.
-- For S3 setup: a storage credential and external location authorized for your own bucket/prefix. Adapt `00_storage_setup.ipynb` to your environment; this repository cannot grant access to the author's bootcamp bucket.
+- For S3 setup: a storage credential and external location authorized for your own bucket/prefix. Adapt `00_places_landing_setup.ipynb` to your environment; this repository cannot grant access to the author's bootcamp bucket.
 
 Bronze, Silver and Gold schemas/tables are created by layer-specific DDL notebooks invoked from their ETL notebooks. Gold ETL also creates the semantic schema and refreshes its views after the tables reconcile. The storage setup notebook does not provision Google Cloud or AWS IAM.
 
@@ -28,7 +28,7 @@ The repository intentionally does not include the author's landing JSON. Importi
 
 When setting up the catalog before ETL, run the DDL notebooks in this order:
 
-1. `src/DDL/landing/00_storage_setup.ipynb` (only if the catalog, external location and volume are not already configured; adapt the storage credential and bucket path first).
+1. `src/DDL/landing/00_places_landing_setup.ipynb` (only if the catalog, external location and volume are not already configured; adapt the storage credential and bucket path first).
 2. `src/DDL/bronze/03_places_bronze_ddl.py`.
 3. `src/DDL/silver/06_places_silver_ddl.py`.
 4. `src/DDL/gold/07_places_gold_ddl.py`.
@@ -36,19 +36,21 @@ When setting up the catalog before ETL, run the DDL notebooks in this order:
 
 The Bronze, Silver and Gold table definitions are standalone and do not require ETL temporary views. They create empty tables; the ETL notebooks can invoke the same `IF NOT EXISTS` DDL again. `IF NOT EXISTS` does not migrate an existing incompatible schema, so inspect any pre-existing table before loading data.
 
+The current Gold model adds opening-hours dimensions and changes the fact schema. If Gold tables from the earlier model already exist in Databricks, plan a migration or rebuild before running the current Gold ETL; the DDL will not convert those tables automatically.
+
 ## Current baseline order
 
-1. **Setup, if necessary:** `src/DDL/landing/00_storage_setup.ipynb`. Review resource names before execution.
-2. **Collection, only if necessary:** `src/ETL/landing/02c_places_baseline.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/ingestion`. Run initially with `RUN_LIVE_EXTRACTION = False`.
+1. **Setup, if necessary:** `src/DDL/landing/00_places_landing_setup.ipynb`. Review resource names before execution.
+2. **Collection, only if necessary:** `src/ETL/landing/01_places_landing_ingestion.py`. It finds `config/places_baseline.json` from the Git folder and imports `src/ETL/landing/helpers`. Run initially with `RUN_LIVE_EXTRACTION = False`.
 3. Inspect planned/completed/pending queries, invalid files and duplicate query responses. The committed configuration currently permits **315 calls per enabled execution**, not one. For a new pilot, set `max_calls_per_run` to 1 first.
 4. Enable live collection deliberately only when intending to issue API requests. Each successful response is saved under `baselines/<run_id>/observed/...` with a run manifest. Restore the source flag to False before committing.
-5. Run `src/ETL/bronze/03_places_bronze_clean.py`. It invokes `src/DDL/bronze/03_places_bronze_ddl.py`; the current path, run ID, versions and assertions are explicitly scoped to `baseline_001` and 315 responses.
-6. For exploratory review, run `src/ETL/silver/05_places_eda.py`. Its `%run "./04_places_silver"` builds temporary views in the same session.
-7. Run `src/ETL/silver/06_places_silver_load.py`. Its `%run "./04_places_silver"` prepares observations and it invokes `src/DDL/silver/06_places_silver_ddl.py` before loading `places_ratings.silver.business_snapshots`.
-8. Run `src/ETL/gold/07_places_gold.py`. It reads persisted Silver, prepares source views, invokes `src/DDL/gold/07_places_gold_ddl.py`, loads dimensions/facts/bridge, then invokes semantic DDL and `src/views/08_places_semantic_views.py`.
+5. Run `src/ETL/bronze/02_places_bronze_load.py`. It invokes `src/DDL/bronze/03_places_bronze_ddl.py`; the current path, run ID, versions and assertions are explicitly scoped to `baseline_001` and 315 responses.
+6. For optional exploratory review, run `src/ETL/silver/04_places_silver_eda.py`. Its `%run "./03_places_silver_prepare"` builds temporary views in the same session.
+7. Run `src/ETL/silver/05_places_silver_load.py`. It invokes `03_places_silver_prepare.py` in the same session and runs `src/DDL/silver/06_places_silver_ddl.py` before loading `places_ratings.silver.business_snapshots`.
+8. Run `src/ETL/gold/06_places_gold_load.py`. It reads persisted Silver, prepares source views, invokes `src/DDL/gold/07_places_gold_ddl.py`, loads dimensions/facts/bridge, then invokes semantic DDL and `src/semantic/places_semantic_views.py`.
 9. Import `Dashboards/Places Ratings.lvdash.json`, select an available SQL warehouse and execute the dataset from `places_ratings.semantic.v_business_explorer`. Review pages/filters before publishing.
 
-Do not execute the earlier discovery collector and Details enrichment as extra mandatory steps. Full-context Nearby responses are the current baseline source.
+The production orchestration path for an existing landing baseline is Bronze load → Silver load → Gold load. The ingestion notebook is conditional on needing a new collection; Silver preparation is invoked by the Silver load; EDA is optional and manual. Full-context Nearby responses are collected through the baseline notebook.
 
 ## Expected reconciliation for baseline_001
 

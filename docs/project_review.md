@@ -13,7 +13,7 @@ The project already demonstrates a real API-to-dashboard workflow: bounded resum
 | Priority | Finding in the reviewed source | Treatment |
 |---|---|---|
 | High for portfolio | README was one paragraph and did not explain architecture, execution, limits or results | Replaced with a complete project entry point and documentation links |
-| High for reproducibility | `docs/scope.md` was empty; active and superseded collection paths were not obvious | Added scope and a runbook that identifies `02c_places_baseline` as the current collector |
+| High for reproducibility | `docs/scope.md` was empty; active and superseded collection paths were not obvious | Added scope and a runbook that identifies `01_places_landing_ingestion.py` as the current collector |
 | High before a second extraction | Bronze/Silver hardcode baseline_001 and 315 responses; dashboard dataset reads all runs without a run selector | Documented exact future-run changes; parameterization/orchestration intentionally deferred |
 | Medium for analysis | Exported third page had no category/area controls, so price comparisons could pool unrelated categories | Added local category/area filters and an interpretation note in the reviewed export; import validation pending |
 | Medium for usability | Business Explorer export had no status control, despite retaining temporary closures | Added a status filter; source rows remain unchanged |

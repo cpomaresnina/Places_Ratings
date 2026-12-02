@@ -39,7 +39,6 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC %md
 # MAGIC ## 1. Create or confirm the Bronze target
 # MAGIC The DDL is maintained in ../../DDL/bronze/03_places_bronze_ddl.py.
 # COMMAND ----------

@@ -18,14 +18,32 @@
 # MAGIC   d.calendar_date AS observation_date,
 # MAGIC   c.category_name AS primary_category_name,
 # MAGIC   z.zone_name, z.city_name AS assigned_zone_city,
-# MAGIC   p.price_level_name, p.price_order
+# MAGIC   p.price_level_name, p.price_order,
+# MAGIC   h.opening_hours_status, h.period_count AS opening_period_count,
+# MAGIC   (h.opening_hours_status <> 'NOT_REPORTED') AS has_opening_hours
 # MAGIC FROM places_ratings.gold.fact_business_snapshot AS f
 # MAGIC JOIN places_ratings.gold.dim_business AS b ON f.business_key = b.business_key
 # MAGIC JOIN places_ratings.gold.dim_extraction AS e ON f.extraction_key = e.extraction_key
 # MAGIC JOIN places_ratings.gold.dim_date AS d ON f.date_key = d.date_key
 # MAGIC JOIN places_ratings.gold.dim_category AS c ON f.primary_category_key = c.category_key
 # MAGIC JOIN places_ratings.gold.dim_zone AS z ON f.zone_key = z.zone_key
-# MAGIC JOIN places_ratings.gold.dim_price_level AS p ON f.price_level_key = p.price_level_key;
+# MAGIC JOIN places_ratings.gold.dim_price_level AS p ON f.price_level_key = p.price_level_key
+# MAGIC JOIN places_ratings.gold.dim_opening_hours AS h ON f.opening_hours_key = h.opening_hours_key;
+
+
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- Expose one scalar row per regular opening period without multiplying explorer facts.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_opening_hours_period AS
+# MAGIC SELECT e.run_id, e.extraction_key, e.business_key, e.place_id, e.business_name,
+# MAGIC   e.opening_hours_key, p.period_index,
+# MAGIC   p.open_day_of_week, p.open_hour, p.open_minute, p.open_date, p.open_truncated,
+# MAGIC   p.close_day_of_week, p.close_hour, p.close_minute, p.close_date, p.close_truncated
+# MAGIC FROM places_ratings.semantic.v_business_explorer AS e
+# MAGIC JOIN places_ratings.gold.dim_opening_hours_period AS p
+# MAGIC   ON e.opening_hours_key = p.opening_hours_key;
 
 
 
@@ -70,7 +88,8 @@
 # MAGIC   COUNT_IF(has_website) AS businesses_reporting_website,
 # MAGIC   ROUND(100.0 * COUNT_IF(has_website) / COUNT(*), 2) AS pct_reporting_website,
 # MAGIC   ROUND(100.0 * COUNT_IF(has_phone) / COUNT(*), 2) AS pct_reporting_phone,
-# MAGIC   ROUND(100.0 * COUNT_IF(has_opening_hours) / COUNT(*), 2) AS pct_reporting_hours
+# MAGIC   ROUND(100.0 * COUNT_IF(opening_hours_status <> 'NOT_REPORTED') / COUNT(*), 2)
+# MAGIC     AS pct_reporting_hours
 # MAGIC FROM places_ratings.semantic.v_business_explorer
 # MAGIC GROUP BY run_id, primary_category_key, primary_category_name
 # MAGIC )
