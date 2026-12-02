@@ -65,19 +65,19 @@
                                             "    google_maps_uri,\r\n",
                                             "    write_review_uri\r\n",
                                             "FROM places_ratings.semantic.v_business_explorer\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027;\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027);\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000001",
-                         "displayName":  "Run summary — baseline_001",
+                         "displayName":  "Run summary",
                          "queryLines":  [
-                                            "SELECT * FROM places_ratings.semantic.v_run_summary WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "SELECT * FROM places_ratings.semantic.v_run_summary WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000002",
-                         "displayName":  "Category metrics — baseline_001",
+                         "displayName":  "Category metrics",
                          "queryLines":  [
                                             "SELECT run_id, primary_category_key,\r\n",
                                             "  CASE primary_category_key\r\n",
@@ -92,12 +92,12 @@
                                             "  businesses_with_at_least_50_reviews, pct_reporting_website, pct_reporting_phone,\r\n",
                                             "  pct_reporting_hours\r\n",
                                             "FROM places_ratings.semantic.v_category_metrics\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000003",
-                         "displayName":  "Category by zone — baseline_001",
+                         "displayName":  "Category by zone",
                          "queryLines":  [
                                             "SELECT run_id, primary_category_key,\r\n",
                                             "  CASE primary_category_key\r\n",
@@ -113,12 +113,12 @@
                                             "  businesses_with_at_least_50_reviews, pct_reporting_website, pct_reporting_phone,\r\n",
                                             "  pct_reporting_hours, pct_of_run_review_pool\r\n",
                                             "FROM places_ratings.semantic.v_category_zone_metrics\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000004",
-                         "displayName":  "Price and reputation — baseline_001",
+                         "displayName":  "Price and reputation",
                          "queryLines":  [
                                             "SELECT run_id, primary_category_key,\r\n",
                                             "  CASE primary_category_key\r\n",
@@ -139,12 +139,12 @@
                                             "  pct_reporting_review_count, pct_with_reviews, mean_business_rating, median_business_rating,\r\n",
                                             "  median_review_count, mean_review_count, pct_of_category_businesses\r\n",
                                             "FROM places_ratings.semantic.v_price_reputation\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000005",
-                         "displayName":  "Opening periods — baseline_001",
+                         "displayName":  "Opening periods",
                          "queryLines":  [
                                             "SELECT run_id, business_key, place_id, business_name,\r\n",
                                             "  CASE primary_category_key\r\n",
@@ -156,12 +156,12 @@
                                             "  zone_name, open_day_name, open_time_local, close_day_name, close_time_local,\r\n",
                                             "  is_open_24_hours, open_truncated, close_truncated\r\n",
                                             "FROM places_ratings.semantic.v_business_opening_hours_period\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
                                         ]
                      },
                      {
                          "name":  "a1000006",
-                         "displayName":  "Detected categories — baseline_001",
+                         "displayName":  "Detected categories",
                          "queryLines":  [
                                             "SELECT run_id, detected_category_key, detected_category_name,\r\n",
                                             "  business_category_memberships, distinct_businesses_detected,\r\n",
@@ -169,7 +169,16 @@
                                             "  pct_with_reviews, pct_with_reviews_among_reported, median_review_count, mean_review_count,\r\n",
                                             "  businesses_reporting_website, businesses_reporting_phone\r\n",
                                             "FROM places_ratings.semantic.v_detected_category_metrics\r\n",
-                                            "WHERE run_id = \u0027baseline_001\u0027\r\n"
+                                            "WHERE run_id = COALESCE(:run_id, \u0027baseline_001\u0027)\r\n"
+                                        ]
+                     },
+                     {
+                         "name":  "a1000007",
+                         "displayName":  "Available runs",
+                         "queryLines":  [
+                                            "SELECT run_id\r\n",
+                                            "FROM places_ratings.semantic.v_run_summary\r\n",
+                                            "ORDER BY run_id DESC"
                                         ]
                      }
                  ],
@@ -461,7 +470,7 @@
                                                                      "encodings":  {
                                                                                        "text":  {
                                                                                                     "lines":  [
-                                                                                                                  "**About this dataset**\u003cbr\u003eThis dashboard explores 1,314 businesses discovered through Google Places searches. Results are a sample, not a census. Study areas are assigned from search nuclei. Missing information does not mean zero or confirmed absence. Findings support exploration, not confirmed demand for an NFC solution."
+                                                                                                                  "**Choose a baseline with the Run filter.**\u003cbr\u003eAll reports use one extraction at a time. Results describe a purposive search sample, not a census; missing information is distinct from zero or confirmed absence."
                                                                                                               ],
                                                                                                     "fields":  [
 
@@ -471,9 +480,9 @@
                                                                  }
                                                     },
                                          "position":  {
-                                                          "x":  0,
+                                                          "x":  3,
                                                           "y":  2,
-                                                          "width":  12,
+                                                          "width":  9,
                                                           "height":  2
                                                       }
                                      },
@@ -665,6 +674,75 @@
                                          "position":  {
                                                           "x":  9,
                                                           "y":  0,
+                                                          "width":  3,
+                                                          "height":  2
+                                                      }
+                                     },
+                                     {
+                                         "widget":  {
+                                                        "name":  "run-selector",
+                                                        "queries":  [
+                                                                        {
+                                                                            "name":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "a1000007",
+                                                                                          "fields":  [
+                                                                                                         {
+                                                                                                             "name":  "run_id",
+                                                                                                             "expression":  "`run_id`"
+                                                                                                         },
+                                                                                                         {
+                                                                                                             "name":  "run_id_associativity",
+                                                                                                             "expression":  "COUNT_IF(`associative_filter_predicate_group`)"
+                                                                                                         }
+                                                                                                     ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        },
+                                                                        {
+                                                                            "name":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id",
+                                                                            "query":  {
+                                                                                          "datasetName":  "f0b23e9e",
+                                                                                          "parameters":  [
+                                                                                                             {
+                                                                                                                 "name":  "run_id",
+                                                                                                                 "keyword":  "run_id"
+                                                                                                             }
+                                                                                                         ],
+                                                                                          "disaggregated":  false
+                                                                                      }
+                                                                        }
+                                                                    ],
+                                                        "spec":  {
+                                                                     "version":  2,
+                                                                     "frame":  {
+                                                                                   "showTitle":  true,
+                                                                                   "title":  {
+                                                                                                 "value":  "Run:",
+                                                                                                 "fields":  [
+
+                                                                                                            ]
+                                                                                             }
+                                                                               },
+                                                                     "widgetType":  "filter-single-select",
+                                                                     "encodings":  {
+                                                                                       "fields":  [
+                                                                                                      {
+                                                                                                          "fieldName":  "run_id",
+                                                                                                          "displayName":  "Run",
+                                                                                                          "queryName":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000007_run_id"
+                                                                                                      },
+                                                                                                      {
+                                                                                                          "parameterName":  "run_id",
+                                                                                                          "queryName":  "parameter_dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/f0b23e9e_run_id"
+                                                                                                      }
+                                                                                                  ]
+                                                                                   }
+                                                                 }
+                                                    },
+                                         "position":  {
+                                                          "x":  0,
+                                                          "y":  2,
                                                           "width":  3,
                                                           "height":  2
                                                       }

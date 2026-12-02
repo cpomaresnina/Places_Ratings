@@ -13,7 +13,7 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 | Price & Review Depth | Categories with at least 10 reviews and rating/review metrics by ordinal price group |
 | Hours & Search Coverage | Detected search-category coverage diagnostics and regular opening-period detail |
 
-The ETL supports selected runs, but this dashboard export remains scoped to `baseline_001`. Update its run selection before reporting a later baseline. Search-category metrics overlap because the same business can be detected by more than one search category; do not add those category counts together.
+The Overview page includes a single-select run filter populated dynamically from `semantic.v_run_summary`. It passes the selected `run_id` to every analytical dataset; if no value is selected, the queries fall back to `baseline_001`. After loading a new baseline, refresh the dashboard dataset and choose that run. Search-category metrics overlap because one business can appear in several retrieval categories; do not add those counts together.
 
 ## Analytical interpretation
 
@@ -30,14 +30,14 @@ The ETL supports selected runs, but this dashboard export remains scoped to `bas
 
 1. From the Databricks dashboards listing, choose **Import dashboard from file** and select the `.lvdash.json` export.
 2. Choose an available SQL warehouse. The importing identity needs access to the referenced Gold semantic views.
-3. Run the datasets and inspect all six pages, including the category/zone, price, opening-period and overlapping-category reports.
+3. Run the datasets, verify the run selector lists `baseline_001`, and inspect all six pages. The selector should refresh the Overview, directory and analytical reports together.
 4. Publish only after validating the draft. Publication and granting access are separate actions; a GitHub repository link does not give readers access to Databricks tables.
 
 To replace an existing draft, use **File actions > Replace**. Review the imported draft before republishing. The export is the dashboard configuration; a published dashboard may lag behind a newly committed export. See the [official import/export guide](https://docs.databricks.com/aws/en/dashboards/automate/import-export).
 
 ## Baseline acceptance checks
 
-With all filters cleared and `baseline_001` selected by the dataset scope:
+With `baseline_001` selected in the run filter:
 
 - Businesses identified: **1,314**.
 - Businesses with unreported review counts: **303**.
@@ -45,7 +45,7 @@ With all filters cleared and `baseline_001` selected by the dataset scope:
 - Cafes + Sopocachi: **111**.
 - Bars & Pubs review coverage: approximately **83.52%**.
 - The business-status filter offers OPERATIONAL / CLOSED_TEMPORARILY as returned by the dataset.
-- The analytical views use the same run scope; detected-category totals can overlap.
+- Switch the run selector to another available run to confirm every page updates; detected-category totals can overlap.
 
 The export has been checked structurally, not rendered in a live Databricks session. Import and verify before replacing a published dashboard.
 
