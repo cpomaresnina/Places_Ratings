@@ -7,7 +7,7 @@
 # MAGIC %md
 # MAGIC # Places — Semantic views and reports
 # MAGIC Run after Gold has reconciled its physical tables. This notebook creates the semantic schema,
-# MAGIC publishes all consumer-facing views, then runs analytical checks for the selected run.
+# MAGIC publishes all consumer-facing views, then runs analytical checks across all Gold runs.
 # MAGIC It makes no API calls, reads no Landing files and writes no Gold tables.
 
 # COMMAND ----------
@@ -16,17 +16,8 @@
 
 # COMMAND ----------
 
-import re
-
-if 'run_id' not in dbutils.widgets.getAll():
-    dbutils.widgets.text('run_id', '1')
-semantic_run_id = dbutils.widgets.get('run_id').strip()
-if not re.fullmatch(r'[A-Za-z0-9_-]+', semantic_run_id):
-    raise ValueError('run_id must contain only letters, numbers, hyphens or underscores.')
-spark.createDataFrame([(semantic_run_id,)], ['run_id']).createOrReplaceTempView(
-    'places_semantic_run_parameters'
-)
-print(f'Semantic report run_id: {semantic_run_id}')
+# MAGIC %md
+# MAGIC The semantic views and analytical checks below include all runs in Gold.
 
 # COMMAND ----------
 
@@ -316,18 +307,17 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC ## Validate the selected run and review analytical summaries
-# MAGIC These reports use the `run_id` widget above. A NULL result from `assert_true` is success.
+# MAGIC ## Validate the semantic views and review analytical summaries
+# MAGIC These checks validate the semantic views across all runs. A NULL result from `assert_true` is success.
 
 
 
 # COMMAND ----------
 
 # MAGIC %sql
-# MAGIC SELECT assert_true(COUNT(*) > 0, 'Selected run is not available in the semantic view.')
-# MAGIC   AS selected_run_check
-# MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters);
+# MAGIC SELECT assert_true(COUNT(*) > 0, 'No business snapshots are available in the semantic view.')
+# MAGIC   AS semantic_data_check
+# MAGIC FROM places_ratings.semantic.v_business_explorer;
 
 
 
@@ -346,7 +336,7 @@ print(f'Semantic report run_id: {semantic_run_id}')
 
 # MAGIC %sql
 # MAGIC -- Compare review presence, volume and observed pool size by primary category.
-# MAGIC SELECT primary_category_name, businesses,
+# MAGIC SELECT run_id, primary_category_name, businesses,
 # MAGIC   businesses_with_reviews, businesses_with_zero_reviews,
 # MAGIC   businesses_missing_review_count, pct_with_reviews,
 # MAGIC   pct_missing_review_count, pct_with_reviews_among_reported,
@@ -354,8 +344,7 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # MAGIC   pct_of_run_businesses_with_reviews,
 # MAGIC   businesses_with_at_least_10_reviews, businesses_with_at_least_50_reviews
 # MAGIC FROM places_ratings.semantic.v_category_metrics
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters)
-# MAGIC ORDER BY pct_with_reviews DESC, businesses_with_reviews DESC;
+# MAGIC ORDER BY run_id, pct_with_reviews DESC, businesses_with_reviews DESC;
 
 
 
@@ -363,12 +352,11 @@ print(f'Semantic report run_id: {semantic_run_id}')
 
 # MAGIC %sql
 # MAGIC -- Inspect highly rated businesses with an illustrative minimum of 30 reported reviews.
-# MAGIC SELECT business_name, primary_category_name, rating, review_count,
+# MAGIC SELECT run_id, business_name, primary_category_name, rating, review_count,
 # MAGIC   price_level_name, zone_name
 # MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters)
-# MAGIC   AND rating IS NOT NULL AND review_count >= 30
-# MAGIC ORDER BY rating DESC, review_count DESC, place_id LIMIT 20;
+# MAGIC WHERE rating IS NOT NULL AND review_count >= 30
+# MAGIC ORDER BY run_id, rating DESC, review_count DESC, place_id LIMIT 20;
 
 
 
@@ -376,13 +364,12 @@ print(f'Semantic report run_id: {semantic_run_id}')
 
 # MAGIC %sql
 # MAGIC -- Find businesses detected in both cafe and restaurant searches.
-# MAGIC SELECT place_id, business_name, primary_category_name, MAX(review_count) AS review_count
+# MAGIC SELECT run_id, place_id, business_name, primary_category_name, MAX(review_count) AS review_count
 # MAGIC FROM places_ratings.semantic.v_business_category_memberships
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters)
-# MAGIC   AND detected_category_key IN ('cafes', 'restaurants')
-# MAGIC GROUP BY business_key, extraction_key, place_id, business_name, primary_category_name
+# MAGIC WHERE detected_category_key IN ('cafes', 'restaurants')
+# MAGIC GROUP BY run_id, business_key, extraction_key, place_id, business_name, primary_category_name
 # MAGIC HAVING COUNT(DISTINCT detected_category_key) = 2
-# MAGIC ORDER BY review_count DESC NULLS LAST;
+# MAGIC ORDER BY run_id, review_count DESC NULLS LAST;
 
 
 
@@ -390,7 +377,7 @@ print(f'Semantic report run_id: {semantic_run_id}')
 
 # MAGIC %sql
 # MAGIC -- Compare review coverage and volume by assigned zone and primary category.
-# MAGIC SELECT zone_name, primary_category_name,
+# MAGIC SELECT run_id, zone_name, primary_category_name,
 # MAGIC   COUNT(*) AS businesses,
 # MAGIC   COUNT_IF(review_count > 0) AS businesses_with_reviews,
 # MAGIC   COUNT_IF(review_count IS NULL) AS businesses_missing_review_count,
@@ -398,9 +385,8 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # MAGIC   percentile_cont(0.5) WITHIN GROUP (ORDER BY review_count) AS median_review_count,
 # MAGIC   COUNT_IF(review_count >= 50) AS businesses_with_at_least_50_reviews
 # MAGIC FROM places_ratings.semantic.v_business_explorer
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters)
-# MAGIC GROUP BY zone_name, primary_category_name
-# MAGIC ORDER BY zone_name, pct_with_reviews DESC, businesses DESC;
+# MAGIC GROUP BY run_id, zone_name, primary_category_name
+# MAGIC ORDER BY run_id, zone_name, pct_with_reviews DESC, businesses DESC;
 
 
 
@@ -408,12 +394,11 @@ print(f'Semantic report run_id: {semantic_run_id}')
 
 # MAGIC %sql
 # MAGIC -- Compare ordinal price groups inside each primary category, retaining coverage denominators.
-# MAGIC SELECT primary_category_name, price_level_name, businesses,
+# MAGIC SELECT run_id, primary_category_name, price_level_name, businesses,
 # MAGIC   businesses_with_rating, businesses_with_review_count,
 # MAGIC   median_business_rating, mean_business_rating, median_review_count
 # MAGIC FROM places_ratings.semantic.v_price_reputation
-# MAGIC WHERE run_id = (SELECT run_id FROM places_semantic_run_parameters)
-# MAGIC ORDER BY primary_category_name, price_order ASC NULLS LAST, price_level_name;
+# MAGIC ORDER BY run_id, primary_category_name, price_order ASC NULLS LAST, price_level_name;
 
 
 
@@ -422,7 +407,7 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # MAGIC %sql
 # MAGIC -- Compare business ratings across review-count bands within each category.
 # MAGIC WITH business_bands AS (
-# MAGIC   SELECT business.primary_category_name, business.review_count, business.rating,
+# MAGIC   SELECT business.run_id, business.primary_category_name, business.review_count, business.rating,
 # MAGIC     CASE
 # MAGIC       WHEN business.review_count IS NULL THEN 6
 # MAGIC       WHEN business.review_count = 0 THEN 0
@@ -442,16 +427,15 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # MAGIC       ELSE 'Más de 1000'
 # MAGIC     END AS review_count_band
 # MAGIC   FROM places_ratings.semantic.v_business_explorer AS business
-# MAGIC   WHERE business.run_id = (SELECT run_id FROM places_semantic_run_parameters)
 # MAGIC )
-# MAGIC SELECT primary_category_name, review_count_band,
+# MAGIC SELECT run_id, primary_category_name, review_count_band,
 # MAGIC   COUNT(*) AS businesses,
 # MAGIC   COUNT(rating) AS businesses_with_rating,
 # MAGIC   ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY rating), 2) AS median_business_rating,
 # MAGIC   ROUND(AVG(rating), 2) AS mean_business_rating
 # MAGIC FROM business_bands
-# MAGIC GROUP BY primary_category_name, band_order, review_count_band
-# MAGIC ORDER BY primary_category_name, band_order;
+# MAGIC GROUP BY run_id, primary_category_name, band_order, review_count_band
+# MAGIC ORDER BY run_id, primary_category_name, band_order;
 
 
 
@@ -460,8 +444,8 @@ print(f'Semantic report run_id: {semantic_run_id}')
 # MAGIC %md
 # MAGIC ## Execution notes
 # MAGIC Run this notebook after Gold completes. Re-running it replaces semantic views; it does not reload
-# MAGIC source data or alter Gold table rows. Keep report results scoped to one `run_id` when comparing
-# MAGIC metrics because each extraction is a separate sample.
+# MAGIC source data or alter Gold table rows. Analytical reports include `run_id` so each
+# MAGIC extraction remains distinguishable.
 
 
 
