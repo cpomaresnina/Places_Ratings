@@ -11,5 +11,6 @@
 # COMMAND ----------
 # MAGIC %sql
 # MAGIC -- Create the semantic layer after Gold.
-# MAGIC CREATE SCHEMA IF NOT EXISTS places_ratings.semantic COMMENT 'Consumer-facing analytical views over Gold';
+# MAGIC CREATE SCHEMA IF NOT EXISTS places_ratings.semantic
+# MAGIC COMMENT 'Consumer-facing analytical views over Gold';
 

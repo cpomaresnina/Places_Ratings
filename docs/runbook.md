@@ -24,6 +24,18 @@ Bronze, Silver and Gold schemas/tables are created by layer-specific DDL noteboo
 
 The repository intentionally does not include the author's landing JSON. Importing the repository alone will not recreate the sample figures.
 
+## DDL preflight
+
+When setting up the catalog before ETL, run the DDL notebooks in this order:
+
+1. `src/DDL/landing/00_storage_setup.ipynb` (only if the catalog, external location and volume are not already configured; adapt the storage credential and bucket path first).
+2. `src/DDL/bronze/03_places_bronze_ddl.py`.
+3. `src/DDL/silver/06_places_silver_ddl.py`.
+4. `src/DDL/gold/07_places_gold_ddl.py`.
+5. `src/DDL/semantic/08_places_semantic_ddl.py`.
+
+The Bronze, Silver and Gold table definitions are standalone and do not require ETL temporary views. They create empty tables; the ETL notebooks can invoke the same `IF NOT EXISTS` DDL again. `IF NOT EXISTS` does not migrate an existing incompatible schema, so inspect any pre-existing table before loading data.
+
 ## Current baseline order
 
 1. **Setup, if necessary:** `src/DDL/landing/00_storage_setup.ipynb`. Review resource names before execution.

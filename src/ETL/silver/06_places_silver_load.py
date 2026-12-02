@@ -282,9 +282,8 @@
 # COMMAND ----------
 
 # MAGIC %md
-# MAGIC %md
 # MAGIC ## 5. Create or confirm the consolidated Silver table
-# MAGIC The DDL in ../../DDL/silver/06_places_silver_ddl.py derives its schema from the validated source view.
+# MAGIC The DDL in ../../DDL/silver/06_places_silver_ddl.py has an explicit schema and can run standalone.
 # MAGIC CREATE TABLE IF NOT EXISTS does not erase data or migrate an incompatible schema.
 # MAGIC The previous business_observations table is not read, updated or deleted here.
 
