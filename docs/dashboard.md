@@ -12,8 +12,9 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 | Segment & Geography | Reviewed-business counts by primary category and study zone, with a category-zone metric table |
 | Price & Review Depth | Categories with at least 10 reviews and rating/review metrics by ordinal price group |
 | Hours & Search Coverage | Detected search-category coverage diagnostics and regular opening-period detail |
+| Run Comparison | Run-level business and review-coverage comparison across every available extraction; independent from the single-run selector |
 
-The Overview page includes a single-select run filter populated dynamically from `semantic.v_run_summary`. It passes the selected `run_id` to every analytical dataset; if no value is selected, the queries fall back to `baseline_001`. After loading a new baseline, refresh the dashboard dataset and choose that run. Search-category metrics overlap because one business can appear in several retrieval categories; do not add those counts together.
+The Overview page includes a single-select run filter populated dynamically from `semantic.v_run_summary`. It passes the selected `run_id` to the single-run reports; with no selection, they use the latest numeric run, falling back to a legacy run if no numeric run exists. The Run Comparison page intentionally includes all runs. Search-category metrics overlap because one business can appear in several retrieval categories; do not add those counts together.
 
 ## Analytical interpretation
 
@@ -30,7 +31,7 @@ The Overview page includes a single-select run filter populated dynamically from
 
 1. From the Databricks dashboards listing, choose **Import dashboard from file** and select the `.lvdash.json` export.
 2. Choose an available SQL warehouse. The importing identity needs access to the referenced Gold semantic views.
-3. Run the datasets, verify the run selector lists `baseline_001`, and inspect all six pages. The selector should refresh the Overview, directory and analytical reports together.
+3. Confirm `src/ETL/semantic/07_places_semantic_build.py` has run after Gold, then run the dashboard datasets. Verify the selector lists available runs, inspect all seven pages, and confirm Run Comparison shows every run.
 4. Publish only after validating the draft. Publication and granting access are separate actions; a GitHub repository link does not give readers access to Databricks tables.
 
 To replace an existing draft, use **File actions > Replace**. Review the imported draft before republishing. The export is the dashboard configuration; a published dashboard may lag behind a newly committed export. See the [official import/export guide](https://docs.databricks.com/aws/en/dashboards/automate/import-export).
