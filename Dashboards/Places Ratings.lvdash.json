@@ -2337,6 +2337,59 @@
         },
         {
           "widget": {
+            "name": "run-median-reviews",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "a1000008",
+                "fields": [
+                  {"name": "run_id", "expression": "`run_id`"},
+                  {"name": "median_review_count", "expression": "`median_review_count`"}
+                ],
+                "disaggregated": false
+              }
+            }],
+            "spec": {
+              "frame": {"showTitle": true, "title": {"value": "Median reported reviews by run", "fields": []}},
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "run_id", "displayName": "Run", "scale": {"type": "categorical"}},
+                "y": {"fieldName": "median_review_count", "displayName": "Median reviews", "scale": {"type": "quantitative"}}
+              },
+              "data": {"queryName": "main_query"}
+            }
+          },
+          "position": {"x": 0, "y": 8, "width": 6, "height": 6}
+        },
+        {
+          "widget": {
+            "name": "run-median-rating",
+            "queries": [{
+              "name": "main_query",
+              "query": {
+                "datasetName": "a1000008",
+                "fields": [
+                  {"name": "run_id", "expression": "`run_id`"},
+                  {"name": "median_business_rating", "expression": "`median_business_rating`"}
+                ],
+                "disaggregated": false
+              }
+            }],
+            "spec": {
+              "frame": {"showTitle": true, "title": {"value": "Median business rating by run", "fields": []}},
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {"fieldName": "run_id", "displayName": "Run", "scale": {"type": "categorical"}},
+                "y": {"fieldName": "median_business_rating", "displayName": "Median rating (1–5)", "scale": {"type": "quantitative"}}
+              },
+              "data": {"queryName": "main_query"}
+            }
+          },
+          "position": {"x": 6, "y": 8, "width": 6, "height": 6}
+        },        {
+          "widget": {
             "name": "run-comparison-table",
             "queries": [
               {
@@ -2450,7 +2503,7 @@
           },
           "position": {
             "x": 0,
-            "y": 8,
+            "y": 14,
             "width": 12,
             "height": 12
           }

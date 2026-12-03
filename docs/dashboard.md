@@ -12,16 +12,20 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 | Segment & Geography | Current latest run: reviewed-business metrics by category and study zone |
 | Price & Review Depth | Current latest run: review-depth and price-level analysis |
 | Hours & Search Coverage | Current latest run: detected-category coverage and opening-period details |
-| Run Comparison | Run-level KPIs across all historical runs |
+| Run Comparison | Run-level KPIs and trends in review counts and ratings across all historical runs |
 | Business Rating History | Rating observations across runs, with a business field filter, line chart and change-detail table |
 
 There is no `run_id` SQL parameter or run selector. The single-run pages resolve the latest numeric run in their dataset queries. Run Comparison and Business Rating History read all runs.
+
+## Run comparison
+
+The Run Comparison page includes separate line charts for the median reported review count and median business rating in each run. Separate charts keep the review-count and 1–5 rating scales readable. The review-count line compares cumulative snapshots reported by Google; it does not represent reviews newly added between runs. The table below the charts retains the run-level counts, coverage, medians and percentiles for detail.
 
 ## Business rating history
 
 The Semantic notebook publishes `semantic.v_business_rating_history`, one row per business and run where a rating was reported. The chronological run sequence uses extraction start times. The view calculates change versus the previous rated observation and versus the business's first rated observation.
 
-On the Business Rating History page, use the **Business (name | Place ID)** field filter to focus the line chart and table on one establishment. With no selection, the chart shows the sample's average rating by run. With one business selected, the line shows that business's rating. The detail table shows the run ID and rating changes. A run with no reported rating has no point; the dashboard does not interpolate missing ratings.
+On the Business Rating History page, use the **Business (name | Place ID)** field filter to focus the line chart and table on one establishment. With no selection, the chart shows the sample's average rating by run. With one business selected, the line shows that business's rating. The detail table shows the run ID, rating changes and review count for that business. A run with no reported rating has no point; the dashboard does not interpolate missing ratings.
 
 This is a regular field filter, not a SQL parameter. The history view and dashboard dataset include every run.
 

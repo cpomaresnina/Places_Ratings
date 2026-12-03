@@ -2,7 +2,7 @@
 
 ## Current workflow
 
-The Lakeflow Job is currently configured in the Databricks workspace. The repository does not yet contain its exported resource definition, so the workspace remains the source of truth until that YAML is added here.
+The Lakeflow Job is currently configured in the Databricks workspace. [`places_ratings_pipeline.job.yml`](places_ratings_pipeline.job.yml) is a repository snapshot of its five data-processing tasks. The workspace remains authoritative: the current snapshot does not include the published dashboard refresh task and is not yet wired into the bundle for deployment.
 
 The intended task order is:
 
@@ -20,7 +20,7 @@ The Landing notebook defaults to `run_mode=REFRESH_EXISTING` and `generate_new_r
 
 ## Bring the workspace job under source control
 
-Do not hand-write a partial job definition: compute, task parameters, dependencies, notifications, dashboard target, and run-as settings must match the existing workspace job.
+Before using this snapshot to manage the workspace job, export or generate the complete definition. Compute, task parameters, dependencies, notifications, dashboard target, and run-as settings must match the existing workspace job.
 
 From the repository root, with the Databricks CLI authenticated to the `dev` target, generate and bind the existing job:
 
