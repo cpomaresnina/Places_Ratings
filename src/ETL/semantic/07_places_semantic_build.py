@@ -128,6 +128,54 @@
 # COMMAND ----------
 
 # MAGIC %sql
+# MAGIC -- Match businesses across runs and expose their first and latest snapshots side by side.
+# MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_run_comparison AS
+# MAGIC WITH ordered_snapshots AS (
+# MAGIC   SELECT business_key, place_id, business_name, run_id, started_at_utc, rating, review_count,
+# MAGIC     ROW_NUMBER() OVER (
+# MAGIC       PARTITION BY business_key
+# MAGIC       ORDER BY started_at_utc, TRY_CAST(run_id AS BIGINT), run_id
+# MAGIC     ) AS first_run_rank,
+# MAGIC     ROW_NUMBER() OVER (
+# MAGIC       PARTITION BY business_key
+# MAGIC       ORDER BY started_at_utc DESC, TRY_CAST(run_id AS BIGINT) DESC, run_id DESC
+# MAGIC     ) AS latest_run_rank
+# MAGIC   FROM places_ratings.semantic.v_business_explorer
+# MAGIC ), run_counts AS (
+# MAGIC   SELECT business_key, COUNT(*) AS observed_run_count
+# MAGIC   FROM places_ratings.semantic.v_business_explorer
+# MAGIC   GROUP BY business_key
+# MAGIC ), first_snapshots AS (
+# MAGIC   SELECT * FROM ordered_snapshots WHERE first_run_rank = 1
+# MAGIC ), latest_snapshots AS (
+# MAGIC   SELECT * FROM ordered_snapshots WHERE latest_run_rank = 1
+# MAGIC )
+# MAGIC SELECT current_snapshot.business_key, current_snapshot.place_id, current_snapshot.business_name,
+# MAGIC   concat(COALESCE(current_snapshot.business_name, 'Name not reported'), ' | ', current_snapshot.place_id)
+# MAGIC     AS business_selector,
+# MAGIC   counts.observed_run_count,
+# MAGIC   initial_snapshot.run_id AS first_run_id,
+# MAGIC   initial_snapshot.started_at_utc AS first_started_at_utc,
+# MAGIC   initial_snapshot.rating AS first_rating,
+# MAGIC   initial_snapshot.review_count AS first_review_count,
+# MAGIC   current_snapshot.run_id AS latest_run_id,
+# MAGIC   current_snapshot.started_at_utc AS latest_started_at_utc,
+# MAGIC   current_snapshot.rating AS latest_rating,
+# MAGIC   current_snapshot.review_count AS latest_review_count,
+# MAGIC   current_snapshot.rating - initial_snapshot.rating AS rating_change,
+# MAGIC   current_snapshot.review_count - initial_snapshot.review_count AS review_count_change
+# MAGIC FROM run_counts AS counts
+# MAGIC JOIN first_snapshots AS initial_snapshot
+# MAGIC   ON counts.business_key = initial_snapshot.business_key
+# MAGIC JOIN latest_snapshots AS current_snapshot
+# MAGIC   ON counts.business_key = current_snapshot.business_key
+# MAGIC WHERE counts.observed_run_count > 1;
+# MAGIC
+# MAGIC
+
+# COMMAND ----------
+
+# MAGIC %sql
 # MAGIC -- Expose one scalar row per regular opening period without multiplying explorer facts.
 # MAGIC CREATE OR REPLACE VIEW places_ratings.semantic.v_business_opening_hours_period AS
 # MAGIC SELECT e.run_id, e.extraction_key, e.business_key, e.place_id, e.business_name,

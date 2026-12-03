@@ -14,7 +14,7 @@ resources:
               generate_new_run_id: "false"
               run_id: "2"
               run_mode: REFRESH_EXISTING
-            notebook_path: ../src/landing/01_places_landing_ingestion.py
+            notebook_path: ../src/ETL/landing/01_places_landing_ingestion.py
             source: WORKSPACE
           retry_on_timeout: false
           run_if: ALL_SUCCESS
@@ -28,7 +28,7 @@ resources:
           notebook_task:
             base_parameters:
               run_id: '{{tasks.Data_Ingestion.values.run_id}}'
-            notebook_path: ../src/bronze/02_places_bronze_load.py
+            notebook_path: ../src/ETL/bronze/02_places_bronze_load.py
             source: WORKSPACE
           run_if: ALL_SUCCESS
           timeout_seconds: 0
@@ -41,7 +41,7 @@ resources:
           notebook_task:
             base_parameters:
               run_id: '{{tasks.Data_Ingestion.values.run_id}}'
-            notebook_path: ../src/silver/05_places_silver_load.py
+            notebook_path: ../src/ETL/silver/05_places_silver_load.py
             source: WORKSPACE
           run_if: ALL_SUCCESS
           timeout_seconds: 0
@@ -52,7 +52,7 @@ resources:
           disabled: false
           email_notifications: {}
           notebook_task:
-            notebook_path: ../src/gold/06_places_gold_load.py
+            notebook_path: ../src/ETL/gold/06_places_gold_load.py
             source: WORKSPACE
           run_if: ALL_SUCCESS
           timeout_seconds: 0
@@ -63,7 +63,7 @@ resources:
           disabled: false
           email_notifications: {}
           notebook_task:
-            notebook_path: ../src/semantic/07_places_semantic_build.py
+            notebook_path: ../src/ETL/semantic/07_places_semantic_build.py
             source: WORKSPACE
           run_if: ALL_SUCCESS
           timeout_seconds: 0

@@ -38,7 +38,7 @@ The Bronze, Silver and Gold table definitions are standalone and do not require 
 
 The current Gold model adds opening-hours dimensions and changes the fact schema. If Gold tables from the earlier model already exist in Databricks, plan a migration or rebuild before running the current Gold ETL; the DDL will not convert those tables automatically.
 
-If the Gold ETL stops at `immutable_fact_check`, run `src/migrations/001_reset_legacy_gold_fact.py` once, then rerun `src/ETL/gold/06_places_gold_load.py` from the beginning. The migration is guarded to run only when legacy-only fact columns are present. It removes the old derived fact and its semantic views; Silver snapshots remain available to rebuild them. Never include the migration notebook in a recurring job.
+If the Gold ETL stops at `immutable_fact_check`, run `src/DDL/gold/001_reset_legacy_gold_fact.py` once, then rerun `src/ETL/gold/06_places_gold_load.py` from the beginning. The migration is guarded to run only when legacy-only fact columns are present. It removes the old derived fact and its semantic views; Silver snapshots remain available to rebuild them. Never include the migration notebook in a recurring job.
 
 ## Current baseline order
 
