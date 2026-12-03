@@ -186,7 +186,14 @@
                            "SELECT run_id, run_sequence, run_started_at_utc, business_key, place_id, business_name, business_selector, rating, previous_rating, rating_change_from_previous_observation, first_observed_rating, rating_change_since_first_observation, review_count FROM places_ratings.semantic.v_business_rating_history"
                        ]
     }
-
+,
+    {
+    "queryLines":  [
+                       "SELECT business_selector, business_name, place_id, observed_run_count,\n       first_run_id AS run_id, \u0027Before (first observed)\u0027 AS comparison_period,\n       1 AS snapshot_order, first_rating AS rating, first_review_count AS review_count,\n       rating_change, review_count_change\nFROM places_ratings.semantic.v_business_run_comparison\nUNION ALL\nSELECT business_selector, business_name, place_id, observed_run_count,\n       latest_run_id AS run_id, \u0027Now (latest observed)\u0027 AS comparison_period,\n       2 AS snapshot_order, latest_rating AS rating, latest_review_count AS review_count,\n       rating_change, review_count_change\nFROM places_ratings.semantic.v_business_run_comparison"
+                   ],
+    "name":  "a1000010",
+    "displayName":  "Matched business before and now"
+}
   ],
   "pages": [
     {
@@ -2188,330 +2195,359 @@
       "pageType": "PAGE_TYPE_CANVAS",
       "layoutVersion": "GRID_V1"
     },
-    {
-      "name": "f7a4c201",
-      "displayName": "Run Comparison",
-      "layout": [
-        {
-          "widget": {
-            "name": "run-comparison-note",
-            "spec": {
-              "widgetType": "text",
-              "version": 1,
-              "encodings": {
-                "text": {
-                  "lines": [
-                    "**Compare complete runs here.** Counts are snapshots: do not add cumulative review counts across runs. This page is independent from the single-run selector."
-                  ],
-                  "fields": []
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 0,
-            "width": 12,
-            "height": 2
-          }
-        },
-        {
-          "widget": {
-            "name": "run-business-counts",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "a1000008",
-                  "fields": [
-                    {
-                      "name": "businesses",
-                      "expression": "`businesses`"
-                    },
-                    {
-                      "name": "run_id",
-                      "expression": "`run_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": {
-                  "value": "Businesses observed by run",
-                  "fields": []
-                }
-              },
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "businesses",
-                  "displayName": "Businesses",
-                  "scale": {
-                    "type": "quantitative"
-                  }
-                },
-                "y": {
-                  "fieldName": "run_id",
-                  "displayName": "Run",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                }
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 2,
-            "width": 6,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "run-review-coverage",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "a1000008",
-                  "fields": [
-                    {
-                      "name": "pct_with_reviews",
-                      "expression": "`pct_with_reviews`"
-                    },
-                    {
-                      "name": "run_id",
-                      "expression": "`run_id`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": {
-                  "value": "Businesses with reviews by run (%)",
-                  "fields": []
-                }
-              },
-              "version": 3,
-              "widgetType": "bar",
-              "encodings": {
-                "x": {
-                  "fieldName": "pct_with_reviews",
-                  "displayName": "With reviews (%)",
-                  "scale": {
-                    "type": "quantitative"
-                  }
-                },
-                "y": {
-                  "fieldName": "run_id",
-                  "displayName": "Run",
-                  "scale": {
-                    "type": "categorical"
-                  }
-                }
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 6,
-            "y": 2,
-            "width": 6,
-            "height": 6
-          }
-        },
-        {
-          "widget": {
-            "name": "run-median-reviews",
-            "queries": [{
-              "name": "main_query",
-              "query": {
-                "datasetName": "a1000008",
-                "fields": [
-                  {"name": "run_id", "expression": "`run_id`"},
-                  {"name": "median_review_count", "expression": "`median_review_count`"}
-                ],
-                "disaggregated": false
-              }
-            }],
-            "spec": {
-              "frame": {"showTitle": true, "title": {"value": "Median reported reviews by run", "fields": []}},
-              "version": 3,
-              "widgetType": "line",
-              "encodings": {
-                "x": {"fieldName": "run_id", "displayName": "Run", "scale": {"type": "categorical"}},
-                "y": {"fieldName": "median_review_count", "displayName": "Median reviews", "scale": {"type": "quantitative"}}
-              },
-              "data": {"queryName": "main_query"}
-            }
-          },
-          "position": {"x": 0, "y": 8, "width": 6, "height": 6}
-        },
-        {
-          "widget": {
-            "name": "run-median-rating",
-            "queries": [{
-              "name": "main_query",
-              "query": {
-                "datasetName": "a1000008",
-                "fields": [
-                  {"name": "run_id", "expression": "`run_id`"},
-                  {"name": "median_business_rating", "expression": "`median_business_rating`"}
-                ],
-                "disaggregated": false
-              }
-            }],
-            "spec": {
-              "frame": {"showTitle": true, "title": {"value": "Median business rating by run", "fields": []}},
-              "version": 3,
-              "widgetType": "line",
-              "encodings": {
-                "x": {"fieldName": "run_id", "displayName": "Run", "scale": {"type": "categorical"}},
-                "y": {"fieldName": "median_business_rating", "displayName": "Median rating (1–5)", "scale": {"type": "quantitative"}}
-              },
-              "data": {"queryName": "main_query"}
-            }
-          },
-          "position": {"x": 6, "y": 8, "width": 6, "height": 6}
-        },        {
-          "widget": {
-            "name": "run-comparison-table",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "a1000008",
-                  "fields": [
-                    {
-                      "name": "run_id",
-                      "expression": "`run_id`"
-                    },
-                    {
-                      "name": "businesses",
-                      "expression": "`businesses`"
-                    },
-                    {
-                      "name": "businesses_with_reviews",
-                      "expression": "`businesses_with_reviews`"
-                    },
-                    {
-                      "name": "pct_with_reviews",
-                      "expression": "`pct_with_reviews`"
-                    },
-                    {
-                      "name": "businesses_with_zero_reviews",
-                      "expression": "`businesses_with_zero_reviews`"
-                    },
-                    {
-                      "name": "businesses_missing_review_count",
-                      "expression": "`businesses_missing_review_count`"
-                    },
-                    {
-                      "name": "median_review_count",
-                      "expression": "`median_review_count`"
-                    },
-                    {
-                      "name": "p90_review_count",
-                      "expression": "`p90_review_count`"
-                    },
-                    {
-                      "name": "median_business_rating",
-                      "expression": "`median_business_rating`"
-                    },
-                    {
-                      "name": "pct_reporting_rating",
-                      "expression": "`pct_reporting_rating`"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": {
-                  "value": "Run-level snapshot comparison",
-                  "fields": []
-                }
-              },
-              "version": 2,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "run_id",
-                    "displayName": "Run"
-                  },
-                  {
-                    "fieldName": "businesses",
-                    "displayName": "Businesses"
-                  },
-                  {
-                    "fieldName": "businesses_with_reviews",
-                    "displayName": "With reviews"
-                  },
-                  {
-                    "fieldName": "pct_with_reviews",
-                    "displayName": "With reviews (%)"
-                  },
-                  {
-                    "fieldName": "businesses_with_zero_reviews",
-                    "displayName": "Zero reviews"
-                  },
-                  {
-                    "fieldName": "businesses_missing_review_count",
-                    "displayName": "Count not reported"
-                  },
-                  {
-                    "fieldName": "median_review_count",
-                    "displayName": "Median reviews"
-                  },
-                  {
-                    "fieldName": "p90_review_count",
-                    "displayName": "P90 reviews"
-                  },
-                  {
-                    "fieldName": "median_business_rating",
-                    "displayName": "Median rating"
-                  },
-                  {
-                    "fieldName": "pct_reporting_rating",
-                    "displayName": "Rating reported (%)"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 14,
-            "width": 12,
-            "height": 12
-          }
-        }
-      ],
-      "pageType": "PAGE_TYPE_CANVAS",
-      "layoutVersion": "GRID_V1"
-    },
+{
+    "name":  "f7a4c201",
+    "displayName":  "Business Before \u0026 Now",
+    "layout":  [
+                   {
+                       "position":  {
+                                        "y":  0,
+                                        "width":  12,
+                                        "height":  2,
+                                        "x":  0
+                                    },
+                       "widget":  {
+                                      "spec":  {
+                                                   "encodings":  {
+                                                                     "text":  {
+                                                                                  "fields":  [
+
+                                                                                             ],
+                                                                                  "lines":  [
+                                                                                                "**First snapshot vs latest snapshot for businesses found in at least two runs.** Select one business to compare its values. Without a selection, the charts show the matched cohort averages. Review counts are cumulative snapshots."
+                                                                                            ]
+                                                                              }
+                                                                 },
+                                                   "widgetType":  "text",
+                                                   "version":  1
+                                               },
+                                      "name":  "business-before-now-note"
+                                  }
+                   },
+                   {
+                       "position":  {
+                                        "y":  2,
+                                        "width":  12,
+                                        "height":  1,
+                                        "x":  0
+                                    },
+                       "widget":  {
+                                      "queries":  [
+                                                      {
+                                                          "query":  {
+                                                                        "disaggregated":  false,
+                                                                        "datasetName":  "a1000010",
+                                                                        "fields":  [
+                                                                                       {
+                                                                                           "expression":  "`business_selector`",
+                                                                                           "name":  "business_selector"
+                                                                                       }
+                                                                                   ]
+                                                                    },
+                                                          "name":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000010_business_selector"
+                                                      }
+                                                  ],
+                                      "spec":  {
+                                                   "encodings":  {
+                                                                     "fields":  [
+                                                                                    {
+                                                                                        "displayName":  "Business",
+                                                                                        "queryName":  "dashboards/01f1dcadb27213b2b20079e9b569e3f3/datasets/a1000010_business_selector",
+                                                                                        "fieldName":  "business_selector"
+                                                                                    }
+                                                                                ]
+                                                                 },
+                                                   "widgetType":  "filter-single-select",
+                                                   "version":  2,
+                                                   "frame":  {
+                                                                 "title":  {
+                                                                               "fields":  [
+
+                                                                                          ],
+                                                                               "value":  "Business (name | Place ID):"
+                                                                           },
+                                                                 "showTitle":  true
+                                                             }
+                                               },
+                                      "name":  "comparison-business-filter"
+                                  }
+                   },
+                   {
+                       "position":  {
+                                        "y":  3,
+                                        "width":  6,
+                                        "height":  6,
+                                        "x":  0
+                                    },
+                       "widget":  {
+                                      "queries":  [
+                                                      {
+                                                          "query":  {
+                                                                        "disaggregated":  false,
+                                                                        "datasetName":  "a1000010",
+                                                                        "fields":  [
+                                                                                       {
+                                                                                           "expression":  "`snapshot_order`",
+                                                                                           "name":  "snapshot_order"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`comparison_period`",
+                                                                                           "name":  "comparison_period"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "AVG(`rating`)",
+                                                                                           "name":  "rating"
+                                                                                       }
+                                                                                   ]
+                                                                    },
+                                                          "name":  "main_query"
+                                                      }
+                                                  ],
+                                      "spec":  {
+                                                   "encodings":  {
+                                                                     "y":  {
+                                                                               "scale":  {
+                                                                                             "type":  "quantitative"
+                                                                                         },
+                                                                               "displayName":  "Average rating (1–5)",
+                                                                               "fieldName":  "rating"
+                                                                           },
+                                                                     "extra":  [
+                                                                                   {
+                                                                                       "displayName":  "Snapshot",
+                                                                                       "fieldName":  "comparison_period"
+                                                                                   }
+                                                                               ],
+                                                                     "x":  {
+                                                                               "scale":  {
+                                                                                             "type":  "categorical"
+                                                                                         },
+                                                                               "displayName":  "Before / now",
+                                                                               "fieldName":  "snapshot_order"
+                                                                           }
+                                                                 },
+                                                   "widgetType":  "line",
+                                                   "version":  3,
+                                                   "data":  {
+                                                                "queryName":  "main_query"
+                                                            },
+                                                   "frame":  {
+                                                                 "title":  {
+                                                                               "fields":  [
+
+                                                                                          ],
+                                                                               "value":  "Rating for matched businesses"
+                                                                           },
+                                                                 "showTitle":  true
+                                                             }
+                                               },
+                                      "name":  "business-rating-before-now"
+                                  }
+                   },
+                   {
+                       "position":  {
+                                        "y":  3,
+                                        "width":  6,
+                                        "height":  6,
+                                        "x":  6
+                                    },
+                       "widget":  {
+                                      "queries":  [
+                                                      {
+                                                          "query":  {
+                                                                        "disaggregated":  false,
+                                                                        "datasetName":  "a1000010",
+                                                                        "fields":  [
+                                                                                       {
+                                                                                           "expression":  "`snapshot_order`",
+                                                                                           "name":  "snapshot_order"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`comparison_period`",
+                                                                                           "name":  "comparison_period"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "AVG(`review_count`)",
+                                                                                           "name":  "review_count"
+                                                                                       }
+                                                                                   ]
+                                                                    },
+                                                          "name":  "main_query"
+                                                      }
+                                                  ],
+                                      "spec":  {
+                                                   "encodings":  {
+                                                                     "y":  {
+                                                                               "scale":  {
+                                                                                             "type":  "quantitative"
+                                                                                         },
+                                                                               "displayName":  "Average reported reviews",
+                                                                               "fieldName":  "review_count"
+                                                                           },
+                                                                     "extra":  [
+                                                                                   {
+                                                                                       "displayName":  "Snapshot",
+                                                                                       "fieldName":  "comparison_period"
+                                                                                   }
+                                                                               ],
+                                                                     "x":  {
+                                                                               "scale":  {
+                                                                                             "type":  "categorical"
+                                                                                         },
+                                                                               "displayName":  "Before / now",
+                                                                               "fieldName":  "snapshot_order"
+                                                                           }
+                                                                 },
+                                                   "widgetType":  "line",
+                                                   "version":  3,
+                                                   "data":  {
+                                                                "queryName":  "main_query"
+                                                            },
+                                                   "frame":  {
+                                                                 "title":  {
+                                                                               "fields":  [
+
+                                                                                          ],
+                                                                               "value":  "Review count for matched businesses"
+                                                                           },
+                                                                 "showTitle":  true
+                                                             }
+                                               },
+                                      "name":  "business-reviews-before-now"
+                                  }
+                   },
+                   {
+                       "position":  {
+                                        "y":  9,
+                                        "width":  12,
+                                        "height":  13,
+                                        "x":  0
+                                    },
+                       "widget":  {
+                                      "queries":  [
+                                                      {
+                                                          "query":  {
+                                                                        "disaggregated":  true,
+                                                                        "datasetName":  "a1000010",
+                                                                        "fields":  [
+                                                                                       {
+                                                                                           "expression":  "`business_name`",
+                                                                                           "name":  "business_name"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`place_id`",
+                                                                                           "name":  "place_id"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`comparison_period`",
+                                                                                           "name":  "comparison_period"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`run_id`",
+                                                                                           "name":  "run_id"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`rating`",
+                                                                                           "name":  "rating"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`review_count`",
+                                                                                           "name":  "review_count"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`rating_change`",
+                                                                                           "name":  "rating_change"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`review_count_change`",
+                                                                                           "name":  "review_count_change"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`observed_run_count`",
+                                                                                           "name":  "observed_run_count"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`snapshot_order`",
+                                                                                           "name":  "snapshot_order"
+                                                                                       }
+                                                                                   ],
+                                                                        "orders":  [
+                                                                                       {
+                                                                                           "expression":  "`business_name`",
+                                                                                           "direction":  "ASC"
+                                                                                       },
+                                                                                       {
+                                                                                           "expression":  "`snapshot_order`",
+                                                                                           "direction":  "ASC"
+                                                                                       }
+                                                                                   ]
+                                                                    },
+                                                          "name":  "main_query"
+                                                      }
+                                                  ],
+                                      "spec":  {
+                                                   "encodings":  {
+                                                                     "columns":  [
+                                                                                     {
+                                                                                         "displayName":  "Business",
+                                                                                         "fieldName":  "business_name"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Place ID",
+                                                                                         "fieldName":  "place_id"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Snapshot",
+                                                                                         "fieldName":  "comparison_period"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Run",
+                                                                                         "fieldName":  "run_id"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Rating (1–5)",
+                                                                                         "fieldName":  "rating"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Review count",
+                                                                                         "fieldName":  "review_count"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Change: first to latest rating",
+                                                                                         "fieldName":  "rating_change"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Change: first to latest reviews",
+                                                                                         "fieldName":  "review_count_change"
+                                                                                     },
+                                                                                     {
+                                                                                         "displayName":  "Runs observed",
+                                                                                         "fieldName":  "observed_run_count"
+                                                                                     }
+                                                                                 ]
+                                                                 },
+                                                   "widgetType":  "table",
+                                                   "version":  2,
+                                                   "data":  {
+                                                                "queryName":  "main_query"
+                                                            },
+                                                   "frame":  {
+                                                                 "title":  {
+                                                                               "fields":  [
+
+                                                                                          ],
+                                                                               "value":  "Each matched business: first and latest snapshot"
+                                                                           },
+                                                                 "showTitle":  true
+                                                             }
+                                               },
+                                      "name":  "business-before-now-table"
+                                  }
+                   }
+               ],
+    "pageType":  "PAGE_TYPE_CANVAS",
+    "layoutVersion":  "GRID_V1"
+},
     {
         "name":  "b4a29e73",
         "displayName":  "Business Rating History",

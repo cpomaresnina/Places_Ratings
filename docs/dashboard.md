@@ -12,14 +12,16 @@ The versioned export is [Places Ratings.lvdash.json](../Dashboards/Places%20Rati
 | Segment & Geography | Current latest run: reviewed-business metrics by category and study zone |
 | Price & Review Depth | Current latest run: review-depth and price-level analysis |
 | Hours & Search Coverage | Current latest run: detected-category coverage and opening-period details |
-| Run Comparison | Run-level KPIs and trends in review counts and ratings across all historical runs |
+| Business Before & Now | Per-business first-versus-latest rating and review-count comparison for businesses seen in multiple runs |
 | Business Rating History | Rating observations across runs, with a business field filter, line chart and change-detail table |
 
-There is no `run_id` SQL parameter or run selector. The single-run pages resolve the latest numeric run in their dataset queries. Run Comparison and Business Rating History read all runs.
+There is no `run_id` SQL parameter or run selector. The single-run pages resolve the latest numeric run in their dataset queries. Business Before & Now and Business Rating History read all runs.
 
-## Run comparison
+## Business before and now
 
-The Run Comparison page includes separate line charts for the median reported review count and median business rating in each run. Separate charts keep the review-count and 1–5 rating scales readable. The review-count line compares cumulative snapshots reported by Google; it does not represent reviews newly added between runs. The table below the charts retains the run-level counts, coverage, medians and percentiles for detail.
+The Semantic notebook publishes `semantic.v_business_run_comparison`, matching snapshots by stable business key and retaining businesses observed in at least two runs. **Before** means that business's first observed run; **now** means its latest observed run. The page's table shows both snapshots for every matched business, with its rating, cumulative review count, and first-to-latest changes. Missing values remain null. The page is empty until at least two runs have been loaded.
+
+Use the **Business (name | Place ID)** filter to focus the two line charts on one business. With no selection, they show the matched cohort's average rating and average reported review count at the first and latest snapshots. Rating and review count use separate charts because their scales differ. Review-count changes are differences between cumulative snapshots, not a count of newly posted reviews.
 
 ## Business rating history
 
@@ -44,7 +46,7 @@ This is a regular field filter, not a SQL parameter. The history view and dashbo
 
 1. In the Databricks dashboard list, choose **Import dashboard from file** and select the `.lvdash.json` export. To update an existing draft, use **File actions > Replace**.
 2. Select an available SQL warehouse and confirm the importing identity can query the referenced Semantic views.
-3. Run `src/ETL/semantic/07_places_semantic_build.py` after Gold so the new history view exists.
+3. Run `src/ETL/semantic/07_places_semantic_build.py` after Gold so the business history and matched-comparison views exist.
 4. Review all eight pages and publish the validated draft. Publication and granting access are separate actions; a GitHub repository link does not give dashboard viewers access to Databricks data.
 5. The pipeline's final Dashboard task refreshes the published dashboard after Semantic. For a manual refresh, use the refresh control in the published dashboard.
 
